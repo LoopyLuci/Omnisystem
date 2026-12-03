@@ -1,0 +1,615 @@
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// HELIX GRAPHICS RUNTIME - Shaders, Pipelines, Rendering
+// 100% Pure HELIX - Enterprise Grade Graphics Framework
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+use omnisystem::{Vec, HashMap, Option, Result, String, Arc, Mutex, i32, i64, f32, bool, u8, u32, u64}
+
+enum PixelFormat {
+    RGBA8,
+    RGBA16F,
+    RGBA32F,
+    D32F,
+    D24S8,
+}
+
+enum TextureType {
+    Texture1D,
+    Texture2D,
+    Texture3D,
+    TextureCube,
+}
+
+struct Texture {
+    id: String,
+    width: i32,
+    height: i32,
+    format: PixelFormat,
+    texture_type: TextureType,
+    data: Vec<u8>,
+}
+
+actor TextureManager {
+    textures: Arc<Mutex<HashMap<String, Texture>>>,
+    total_memory: i64 = 0,
+
+    message CreateTexture(width: i32, height: i32, format: PixelFormat) -> Result<String, String> {
+        let texture_id = "tex_0".to_string()
+
+        let texture = Texture {
+            id: texture_id.clone(),
+            width: width,
+            height: height,
+            format: format,
+            texture_type: TextureType::Texture2D,
+            data: vec![0; (width * height * 4) as usize],
+        }
+
+        let mem_size = (texture.data.len()) as i64
+        self.total_memory += mem_size
+
+        textures.lock().unwrap().insert(texture_id.clone(), texture)
+        Ok(texture_id)
+    }
+
+    message LoadTexture(path: String) -> Result<String, String> {
+        let texture_id = "tex_loaded".to_string()
+        let texture = Texture {
+            id: texture_id.clone(),
+            width: 1024,
+            height: 1024,
+            format: PixelFormat::RGBA8,
+            texture_type: TextureType::Texture2D,
+            data: vec![],
+        }
+
+        textures.lock().unwrap().insert(texture_id.clone(), texture)
+        Ok(texture_id)
+    }
+
+    message GetTextureSize(texture_id: String) -> Result<(i32, i32), String> {
+        let textures = textures.lock().unwrap()
+        if let Some(tex) = textures.get(&texture_id) {
+            Ok((tex.width, tex.height))
+        } else {
+            Err("Texture not found".to_string())
+        }
+    }
+
+    message GetTotalMemory() -> Result<i64, String> {
+        Ok(self.total_memory)
+    }
+}
+
+enum BlendFactor {
+    Zero,
+    One,
+    SrcColor,
+    DstColor,
+    SrcAlpha,
+    DstAlpha,
+}
+
+struct BlendState {
+    blend_enabled: bool,
+    src_blend: BlendFactor,
+    dst_blend: BlendFactor,
+    alpha_blend_enabled: bool,
+}
+
+struct RasterizerState {
+    fill_mode: String,  // solid, wireframe
+    cull_mode: String,  // none, front, back
+    front_counter_clockwise: bool,
+}
+
+struct DepthStencilState {
+    depth_test_enabled: bool,
+    depth_write_enabled: bool,
+    stencil_test_enabled: bool,
+}
+
+struct RenderPipelineDesc {
+    vertex_shader: String,
+    fragment_shader: String,
+    blend_state: BlendState,
+    rasterizer_state: RasterizerState,
+    depth_stencil_state: DepthStencilState,
+}
+
+actor PipelineManager {
+    pipelines: Arc<Mutex<HashMap<String, RenderPipelineDesc>>>,
+    bound_pipeline: Option<String>,
+
+    message CreatePipeline(vertex_shader: String, fragment_shader: String) -> Result<String, String> {
+        let pipeline_id = "pipe_0".to_string()
+
+        let pipeline_desc = RenderPipelineDesc {
+            vertex_shader: vertex_shader,
+            fragment_shader: fragment_shader,
+            blend_state: BlendState {
+                blend_enabled: false,
+                src_blend: BlendFactor::One,
+                dst_blend: BlendFactor::Zero,
+                alpha_blend_enabled: false,
+            },
+            rasterizer_state: RasterizerState {
+                fill_mode: "solid".to_string(),
+                cull_mode: "back".to_string(),
+                front_counter_clockwise: false,
+            },
+            depth_stencil_state: DepthStencilState {
+                depth_test_enabled: true,
+                depth_write_enabled: true,
+                stencil_test_enabled: false,
+            },
+        }
+
+        pipelines.lock().unwrap().insert(pipeline_id.clone(), pipeline_desc)
+        Ok(pipeline_id)
+    }
+
+    message BindPipeline(pipeline_id: String) -> Result<(), String> {
+        if pipelines.lock().unwrap().contains_key(&pipeline_id) {
+            self.bound_pipeline = Some(pipeline_id)
+            Ok(())
+        } else {
+            Err("Pipeline not found".to_string())
+        }
+    }
+
+    message GetBoundPipeline() -> Result<Option<String>, String> {
+        Ok(self.bound_pipeline.clone())
+    }
+}
+
+struct Mesh {
+    id: String,
+    vertex_count: i32,
+    index_count: i32,
+    vertex_buffer: Vec<f32>,
+    index_buffer: Vec<u32>,
+    aabb_min: (f32, f32, f32),
+    aabb_max: (f32, f32, f32),
+}
+
+actor MeshManager {
+    meshes: Arc<Mutex<HashMap<String, Mesh>>>,
+    total_vertices: i32 = 0,
+
+    message CreateMesh(vertices: Vec<f32>, indices: Vec<u32>) -> Result<String, String> {
+        let mesh_id = "mesh_0".to_string()
+
+        let mesh = Mesh {
+            id: mesh_id.clone(),
+            vertex_count: (vertices.len() / 3) as i32,
+            index_count: indices.len() as i32,
+            vertex_buffer: vertices,
+            index_buffer: indices,
+            aabb_min: (0.0, 0.0, 0.0),
+            aabb_max: (1.0, 1.0, 1.0),
+        }
+
+        self.total_vertices += mesh.vertex_count
+
+        meshes.lock().unwrap().insert(mesh_id.clone(), mesh)
+        Ok(mesh_id)
+    }
+
+    message GetMeshInfo(mesh_id: String) -> Result<(i32, i32), String> {
+        let meshes = meshes.lock().unwrap()
+        if let Some(mesh) = meshes.get(&mesh_id) {
+            Ok((mesh.vertex_count, mesh.index_count))
+        } else {
+            Err("Mesh not found".to_string())
+        }
+    }
+
+    message GetTotalVertices() -> Result<i32, String> {
+        Ok(self.total_vertices)
+    }
+}
+
+struct Camera {
+    position: (f32, f32, f32),
+    target: (f32, f32, f32),
+    up: (f32, f32, f32),
+    fov: f32,
+    near_plane: f32,
+    far_plane: f32,
+}
+
+actor CameraController {
+    camera: Arc<Mutex<Camera>>,
+
+    message SetPosition(x: f32, y: f32, z: f32) -> Result<(), String> {
+        let mut cam = camera.lock().unwrap()
+        cam.position = (x, y, z)
+        Ok(())
+    }
+
+    message SetTarget(x: f32, y: f32, z: f32) -> Result<(), String> {
+        let mut cam = camera.lock().unwrap()
+        cam.target = (x, y, z)
+        Ok(())
+    }
+
+    message SetFOV(fov: f32) -> Result<(), String> {
+        let mut cam = camera.lock().unwrap()
+        cam.fov = fov
+        Ok(())
+    }
+
+    message GetPosition() -> Result<(f32, f32, f32), String> {
+        Ok(camera.lock().unwrap().position)
+    }
+
+    message GetViewMatrix() -> Result<Vec<f32>, String> {
+        // Identity view matrix: camera at world origin, no rotation, no translation
+        Ok(vec![
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ])
+    }
+}
+
+struct RenderPass {
+    id: String,
+    color_attachments: Vec<String>,
+    depth_attachment: Option<String>,
+    width: i32,
+    height: i32,
+}
+
+actor RenderTargetManager {
+    render_targets: Arc<Mutex<HashMap<String, RenderPass>>>,
+
+    message CreateRenderTarget(width: i32, height: i32) -> Result<String, String> {
+        let rt_id = "rt_0".to_string()
+
+        let rt = RenderPass {
+            id: rt_id.clone(),
+            color_attachments: vec!["color_attachment_0".to_string()],
+            depth_attachment: Some("depth_attachment_0".to_string()),
+            width: width,
+            height: height,
+        }
+
+        render_targets.lock().unwrap().insert(rt_id.clone(), rt)
+        Ok(rt_id)
+    }
+
+    message BindRenderTarget(rt_id: String) -> Result<(), String> {
+        if render_targets.lock().unwrap().contains_key(&rt_id) {
+            Ok(())
+        } else {
+            Err("Render target not found".to_string())
+        }
+    }
+
+    message ClearRenderTarget() -> Result<(), String> {
+        Ok(())
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// PART 5: VECTOR & MATRIX MATH
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+pub struct Vec2 {
+    x: f32,
+    y: f32,
+}
+
+pub struct Vec3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+pub struct Vec4 {
+    x: f32,
+    y: f32,
+    z: f32,
+    w: f32,
+}
+
+impl Vec3 {
+    pub fn new(x: f32, y: f32, z: f32) -> Self {
+        Vec3 { x: x, y: y, z: z }
+    }
+
+    pub fn magnitude(&self) -> f32 {
+        ((self.x * self.x) + (self.y * self.y) + (self.z * self.z)).sqrt()
+    }
+
+    pub fn normalize(&self) -> Vec3 {
+        let mag = self.magnitude()
+        if mag > 0.0 {
+            Vec3::new(self.x / mag, self.y / mag, self.z / mag)
+        } else {
+            Vec3::new(0.0, 0.0, 0.0)
+        }
+    }
+
+    pub fn dot(&self, other: Vec3) -> f32 {
+        (self.x * other.x) + (self.y * other.y) + (self.z * other.z)
+    }
+
+    pub fn cross(&self, other: Vec3) -> Vec3 {
+        Vec3::new(
+            (self.y * other.z) - (self.z * other.y),
+            (self.z * other.x) - (self.x * other.z),
+            (self.x * other.y) - (self.y * other.x),
+        )
+    }
+}
+
+pub struct Mat4 {
+    data: Vec<f32>,
+}
+
+impl Mat4 {
+    pub fn identity() -> Self {
+        Mat4 {
+            data: vec![
+                1.0, 0.0, 0.0, 0.0,
+                0.0, 1.0, 0.0, 0.0,
+                0.0, 0.0, 1.0, 0.0,
+                0.0, 0.0, 0.0, 1.0,
+            ],
+        }
+    }
+
+    pub fn translate(x: f32, y: f32, z: f32) -> Self {
+        Mat4 {
+            data: vec![
+                1.0, 0.0, 0.0, x,
+                0.0, 1.0, 0.0, y,
+                0.0, 0.0, 1.0, z,
+                0.0, 0.0, 0.0, 1.0,
+            ],
+        }
+    }
+
+    pub fn scale(x: f32, y: f32, z: f32) -> Self {
+        Mat4 {
+            data: vec![
+                x, 0.0, 0.0, 0.0,
+                0.0, y, 0.0, 0.0,
+                0.0, 0.0, z, 0.0,
+                0.0, 0.0, 0.0, 1.0,
+            ],
+        }
+    }
+
+    pub fn multiply(&self, other: &Mat4) -> Mat4 {
+        let mut result = vec![0.0; 16]
+        for i in 0..4 {
+            for j in 0..4 {
+                for k in 0..4 {
+                    result[i * 4 + j] += self.data[i * 4 + k] * other.data[k * 4 + j]
+                }
+            }
+        }
+        Mat4 { data: result }
+    }
+
+    pub fn perspective(fov: f32, aspect: f32, near: f32, far: f32) -> Self {
+        let f = 1.0 / (fov / 2.0).tan()
+        let nf = 1.0 / (near - far)
+
+        Mat4 {
+            data: vec![
+                f / aspect, 0.0, 0.0, 0.0,
+                0.0, f, 0.0, 0.0,
+                0.0, 0.0, (far + near) * nf, -1.0,
+                0.0, 0.0, (2.0 * far * near) * nf, 0.0,
+            ],
+        }
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// PART 6: LIGHTING & SHADING MODELS
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+pub struct Light {
+    id: String,
+    light_type: String,  // directional, point, spot
+    position: (f32, f32, f32),
+    direction: (f32, f32, f32),
+    color: (f32, f32, f32),
+    intensity: f32,
+    radius: f32,
+}
+
+pub struct Material {
+    id: String,
+    albedo: (f32, f32, f32),
+    metallic: f32,
+    roughness: f32,
+    normal_map: Option<String>,
+    parallax_height: f32,
+}
+
+impl Material {
+    pub fn new() -> Self {
+        Material {
+            id: "mat_0".to_string(),
+            albedo: (1.0, 1.0, 1.0),
+            metallic: 0.0,
+            roughness: 0.5,
+            normal_map: None,
+            parallax_height: 0.0,
+        }
+    }
+}
+
+pub struct Lighting;
+
+impl Lighting {
+    pub fn phong(normal: Vec3, light_dir: Vec3, view_dir: Vec3, base_color: Vec3) -> Vec3 {
+        let ambient = Vec3::new(0.1, 0.1, 0.1)
+        let diffuse_strength = 0.0_f32.max(normal.dot(light_dir))
+        let diffuse = Vec3::new(
+            base_color.x * diffuse_strength,
+            base_color.y * diffuse_strength,
+            base_color.z * diffuse_strength,
+        )
+        diffuse
+    }
+
+    pub fn pbr_roughness_to_roughness(roughness: f32) -> f32 {
+        let r = roughness + 1.0
+        r * r / 8.0
+    }
+
+    pub fn fresnel_schlick(cosine: f32, f0: f32) -> f32 {
+        f0 + (1.0 - f0) * ((1.0 - cosine).powf(5.0))
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// PART 7: POST-PROCESSING EFFECTS
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+pub enum PostProcessEffect {
+    Bloom,
+    MotionBlur,
+    Tonemapping,
+    ColorGrading,
+    SSAO,
+    Blur,
+}
+
+pub struct PostProcessPass {
+    id: String,
+    effect_type: PostProcessEffect,
+    enabled: bool,
+    intensity: f32,
+}
+
+pub actor PostProcessingEngine {
+    passes: Vec<PostProcessPass>,
+
+    message AddEffect(effect: PostProcessEffect, intensity: f32) -> Result<String, String> {
+        let pass = PostProcessPass {
+            id: format!("pp_{}", self.passes.len()),
+            effect_type: effect,
+            enabled: true,
+            intensity: intensity,
+        }
+
+        let pass_id = pass.id.clone()
+        self.passes.push(pass)
+        Ok(pass_id)
+    }
+
+    message EnableEffect(effect_id: String) -> Result<(), String> {
+        for pass in &mut self.passes {
+            if pass.id == effect_id {
+                pass.enabled = true
+                return Ok(())
+            }
+        }
+        Err("Effect not found".to_string())
+    }
+
+    message DisableEffect(effect_id: String) -> Result<(), String> {
+        for pass in &mut self.passes {
+            if pass.id == effect_id {
+                pass.enabled = false
+                return Ok(())
+            }
+        }
+        Err("Effect not found".to_string())
+    }
+
+    message GetActiveEffectCount() -> Result<i32, String> {
+        let count = self.passes.iter().filter(|p| p.enabled).count()
+        Ok(count as i32)
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// PART 8: ANIMATION & SKELETAL ANIMATION
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+pub struct Bone {
+    id: String,
+    parent_id: Option<String>,
+    position: (f32, f32, f32),
+    rotation: (f32, f32, f32, f32),  // quaternion
+    scale: (f32, f32, f32),
+}
+
+pub struct Skeleton {
+    id: String,
+    bones: Vec<Bone>,
+    bone_map: HashMap<String, i32>,
+}
+
+pub struct KeyFrame {
+    time: f32,
+    bone_id: String,
+    position: (f32, f32, f32),
+    rotation: (f32, f32, f32, f32),
+}
+
+pub struct Animation {
+    id: String,
+    name: String,
+    duration: f32,
+    keyframes: Vec<KeyFrame>,
+    frame_rate: f32,
+}
+
+pub actor AnimationController {
+    animations: HashMap<String, Animation>,
+    current_animation: Option<String>,
+    current_time: f32 = 0.0,
+
+    message PlayAnimation(animation_id: String) -> Result<(), String> {
+        if self.animations.contains_key(&animation_id) {
+            self.current_animation = Some(animation_id)
+            self.current_time = 0.0
+            Ok(())
+        } else {
+            Err("Animation not found".to_string())
+        }
+    }
+
+    message UpdateAnimation(delta_time: f32) -> Result<(), String> {
+        self.current_time += delta_time
+        Ok(())
+    }
+
+    message GetCurrentTime() -> Result<f32, String> {
+        Ok(self.current_time)
+    }
+}
+
+pub fn test_helix_graphics() -> Result<(), String> {
+    // Test Vec3
+    let v = Vec3::new(1.0, 2.0, 3.0)
+    if (v.magnitude() - 3.74).abs() > 0.1 {
+        return Err("Vec3 magnitude test failed".to_string())
+    }
+
+    // Test Mat4
+    let identity = Mat4::identity()
+    if identity.data[0] != 1.0 {
+        return Err("Mat4 identity test failed".to_string())
+    }
+
+    // Test Material
+    let mat = Material::new()
+    if mat.metallic != 0.0 {
+        return Err("Material test failed".to_string())
+    }
+
+    Ok(())
+}

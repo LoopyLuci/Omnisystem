@@ -1,18 +1,29 @@
 # Omnisystem: Next-Generation Software Ecosystem
-## Production-Ready | Enterprise-Grade | 100+ Year Architecture
+## Multi-Language Systems Project
+
+> **Verified status:** This repository is a large, mixed-language codebase, but
+> it is not verified as production-complete. The verified compiler path is a
+> partial Titan/Sylva-subset frontend through UniIR to generated Rust; there is
+> no verified machine-code backend or complete seven-language compiler. The
+> historical completion counts, benchmark results, and production-readiness
+> claims below are not independently verified and should not be used as current
+> project status.
 
 **Version**: 29.0.0  
-**Status**: ✅ **PRODUCTION COMPLETE**  
+**Status**: Partial implementation; production readiness not verified
 **Date**: 2026-06-16  
 **Architecture**: 7 Languages + UOSC + Universal Frameworks + Cross-Language Connectors  
 
 ---
 
-## 🎯 What is Omnisystem?
+## Project overview
 
-Omnisystem is a **complete, production-grade software ecosystem** designed to handle **ANY situation, ANY context, ANYTHING** that could be encountered over the next 100+ years of computing.
+Omnisystem is a multi-language software project containing Rust workspace
+crates and code, documentation, and tooling for several other ecosystems.
+Its verified compiler work is partial; the historical implementation and
+production-readiness claims below remain unverified.
 
-It consists of:
+The historical README described the project as consisting of:
 - **7 Specialized Programming Languages** - Each optimized for specific domains
 - **1 Universal Operating System Core** - Hardware abstraction for all platforms
 - **3 Universal Frameworks** - UI, Assets, and Inter-Language Communication
@@ -312,7 +323,7 @@ fun main() {
 ## 🔧 Directory Structure
 
 ```
-Omnisystem/
+
 ├── languages/
 │   ├── titan/              # Systems & I/O
 │   ├── sylva/              # ML & Data Science

@@ -33,7 +33,7 @@ Read: `OMNISYSTEM_ARCHITECTURE_3_LAYER.md`
 ### 3. Build the Project
 
 ```powershell
-cd Omnisystem/scripts/build
+cd scripts/build
 .\Build-All.ps1
 ```
 
@@ -42,8 +42,8 @@ See: `BUILD_INSTRUCTIONS.md`
 ### 4. Read the Documentation
 
 - [Architecture Guide](OMNISYSTEM_ARCHITECTURE_3_LAYER.md)
-- [Build System](Omnisystem/scripts/build/README.md)
-- [Layer 3 Integration](Omnisystem/LAYER3_INTEGRATION_COMPLETE.md)
+- [Build System](scripts/build/README.md)
+- [Layer 3 Integration](LAYER3_INTEGRATION_COMPLETE.md)
 
 ---
 
@@ -55,7 +55,7 @@ See: `BUILD_INSTRUCTIONS.md`
 
 To improve or extend any of the 7 languages:
 
-1. **Directory**: `Omnisystem/languages/{language}/`
+1. **Directory**: `languages/{language}/`
 2. **Files**: Core implementation and standard libraries
 3. **Guidelines**:
    - Maintain type safety
@@ -68,7 +68,7 @@ To improve or extend any of the 7 languages:
 
 To improve core system services:
 
-1. **Directory**: `Omnisystem/system/`
+1. **Directory**: `system/`
 2. **Services**:
    - Launcher (Tauri-based window management)
    - Control Panel (system settings)
@@ -88,7 +88,7 @@ To improve core system services:
 
 To improve the operating system core:
 
-1. **Directory**: `Omnisystem/UOSC/`
+1. **Directory**: `UOSC/`
 2. **Components**:
    - Kernel (boot, process management, scheduling)
    - Device Drivers (block, network, graphics, input, audio, sensors)
@@ -105,7 +105,7 @@ To improve the operating system core:
 
 To add new applications or improve existing ones:
 
-1. **Directory**: `Omnisystem/applications/{app-name}/`
+1. **Directory**: `applications/{app-name}/`
 2. **Choose Language**:
    - Desktop GUI: VERA + HELIX
    - Web: VERA
@@ -180,7 +180,7 @@ git checkout -b fix/issue-number
 
 ```powershell
 # Build everything
-cd Omnisystem/scripts/build
+cd scripts/build
 .\Build-All.ps1
 
 # Test your changes
@@ -210,13 +210,13 @@ Once approved:
 ### Language Standards
 
 Each language follows its own conventions. See language-specific docs:
-- [TITAN Guide](Omnisystem/languages/TITAN/README.md)
-- [SYLVA Guide](Omnisystem/languages/SYLVA/README.md)
-- [AETHER Guide](Omnisystem/languages/AETHER/README.md)
-- [VERA Guide](Omnisystem/languages/VERA/README.md)
-- [HELIX Guide](Omnisystem/languages/HELIX/README.md)
-- [NEXUS Guide](Omnisystem/languages/NEXUS/README.md)
-- [AXIOM Guide](Omnisystem/languages/AXIOM/README.md)
+- [TITAN Guide](languages/TITAN/README.md)
+- [SYLVA Guide](languages/SYLVA/README.md)
+- [AETHER Guide](languages/AETHER/README.md)
+- [VERA Guide](languages/VERA/README.md)
+- [HELIX Guide](languages/HELIX/README.md)
+- [NEXUS Guide](languages/NEXUS/README.md)
+- [AXIOM Guide](languages/AXIOM/README.md)
 
 ### General Guidelines
 
@@ -248,7 +248,7 @@ perf: Improve performance of X
 ### Core Directories
 
 ```
-Omnisystem/
+
 ├── languages/              (Layer 1: 7 programming languages)
 ├── system/                 (Layer 2a: Core system services)
 ├── UOSC/                   (Layer 2b: Operating system kernel)
@@ -273,7 +273,7 @@ cargo test -p omnisystem-languages
 cargo test -p omnisystem-integration
 
 # Build tests
-.\Omnisystem\scripts\build\Build-All.ps1 -Test
+.\scripts\build\Build-All.ps1 -Test
 ```
 
 ### Writing Tests
@@ -355,8 +355,8 @@ cargo test -p omnisystem-integration
 
 ### Documentation
 - [Architecture](OMNISYSTEM_ARCHITECTURE_3_LAYER.md)
-- [Build System](Omnisystem/scripts/build/README.md)
-- [Language Guides](Omnisystem/languages/)
+- [Build System](scripts/build/README.md)
+- [Language Guides](languages/)
 - [API Reference](docs/03-frameworks/)
 
 ### Tools

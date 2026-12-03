@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation organization (222 files in 31 categories)
 
 ### Changed
-- Reorganized project structure (code in Omnisystem/, docs organized)
+- Reorganized project structure (code in , docs organized)
 - Consolidated duplicate directories
 - Moved all configuration to root level
 

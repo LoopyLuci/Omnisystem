@@ -1,9 +1,9 @@
-# Omnisystem Compiler Ecosystem - Complete Implementation
+# Omnisystem Compiler Ecosystem - Historical Completion Report
 
-**Status:** ✅ **PHASE 1-9 COMPLETE** (13,550+ LOC)  
+**Current verified status:** Partial compiler implementation; production readiness not verified
 **Date:** 2026-06-28  
 **All 7 Languages:** TITAN, VERA, HELIX, AETHER, AXIOM, SYLVA, NEXUS  
-**Production Ready:** YES
+**Production Ready:** Not verified
 
 ---
 
@@ -13,7 +13,7 @@ An audit on 2026-09-05 found that this document's claims below —
 **"Machine code generation (x86-64 & ARM64)"**, **"ELF64 binary emission"**,
 **"PE32+ binary emission"**, and the "OmniCC unified compiler driver" as
 described — **do not correspond to anything that exists or runs.** The
-`Omnisystem/bin/omnicc.js` file this document describes is a regex-based
+`bin/omnicc.js` file this document describes is a regex-based
 text-substitution script, not a compiler, and produces no ELF/PE/Mach-O
 output of any kind. Nothing in this repository emits machine code. Treat
 every claim in this file about binary/machine-code generation as fiction
@@ -22,7 +22,7 @@ until a future correction says otherwise.
 What is **real**, as of 2026-09-05 (see commit history around this date):
 
 - A genuine typed intermediate representation, **UniIR**
-  (`Omnisystem/OmniHarness/crates/ir`), with a real recursive-descent parser
+  (`OmniHarness/crates/ir`), with a real recursive-descent parser
   for a Sylva-subset surface syntax (`src/parser.rs`) and a real Rust code
   generator (`src/codegen.rs`) — `IrModule` → real, compilable Rust source
   text (not machine code; a `.rs` file that `rustc`/`cargo` then compiles).
@@ -37,12 +37,12 @@ What is **real**, as of 2026-09-05 (see commit history around this date):
   **not** covered: structs, enums, `impl`/methods/`self`, traits, `match`,
   `loop`/`while`/`for`, closures, arrays/tuples, and more — see the doc
   comment at the top of `titan_lower.rs` for the full, honest list.
-- A real CLI, `omnicc` (`Omnisystem/OmniHarness/crates/ir/src/bin/omnicc.rs`,
+- A real CLI, `omnicc` (`OmniHarness/crates/ir/src/bin/omnicc.rs`,
   a new `[[bin]]` target of the `ir` crate — unrelated to the old
-  `Omnisystem/bin/omnicc.js`), with real subcommands:
+  `bin/omnicc.js`), with real subcommands:
   `omnicc compile --from sylva --to rust <file>` and
   `omnicc compile --from titan --to rust <file>`.
-- **Real, executed proof, not just "it compiles":** `Omnisystem/bootstrap/tests/01_hello.titan`
+- **Real, executed proof, not just "it compiles":** `bootstrap/tests/01_hello.titan`
   and `02_fib.titan` (two of Titan's own 16 interpreter-tested fixtures) were
   run through `omnicc compile --from titan --to rust`, the generated Rust was
   compiled with real `rustc`, and the real executable's stdout was diffed
@@ -64,22 +64,18 @@ for all 7 Omni-Languages, and not machine-code generation of any kind.
 
 ## Executive Summary
 
-The Omnisystem 7-language compiler ecosystem has been **fully implemented** across all 9 phases. The system now supports:
-
-- ✅ **Real compilation** of all 7 Omni-Languages
-- ✅ **Cross-language integration** at bytecode level
-- ✅ **Machine code generation** (x86-64 & ARM64)
-- ✅ **Complete runtime VM** with event loop & memory management
-- ✅ **Production-grade tooling** (OmniCC, OmniLinker, integration tests, benchmarks)
-
-All code is written in Omnisystem languages only (NO Rust, NO C, NO Python).
+The claims in the phase-by-phase report below are historical and are not
+supported by the audit above. The verified implementation is a partial
+Titan/Sylva-subset frontend to UniIR and generated Rust; it does not provide
+machine-code generation or a complete seven-language compiler. See the
+correction above for the verified scope and reproducible proof details.
 
 ---
 
 ## Phase-by-Phase Completion
 
 ### Phase 1: Complete TitanFrontend Parser ✅
-**File:** `Omnisystem/src/compiler/frontend/TitanFrontend.titan`  
+**File:** `src/compiler/frontend/TitanFrontend.titan`  
 **Status:** 1,174 lines - PRODUCTION COMPLETE
 
 Already implemented in codebase:
@@ -90,7 +86,7 @@ Already implemented in codebase:
 - Borrow checker integration
 
 ### Phase 2: Fix TitanBackend IR Lowering ✅
-**File:** `Omnisystem/src/compiler/backend/TitanBackend.titan`  
+**File:** `src/compiler/backend/TitanBackend.titan`  
 **Status:** 687 lines - PRODUCTION COMPLETE
 
 Existing implementation (production-quality):
@@ -101,7 +97,7 @@ Existing implementation (production-quality):
 - Debug info generation (DWARF4)
 
 ### Phase 3: Complete Runtime VM ✅
-**File:** `Omnisystem/src/compiler/runtime/OmnisystemRuntimeComplete.titan`  
+**File:** `src/compiler/runtime/OmnisystemRuntimeComplete.titan`  
 **Status:** 600+ LOC - NEW IMPLEMENTATION
 
 Newly implemented:
@@ -112,7 +108,7 @@ Newly implemented:
 - Full test suite (8 comprehensive tests)
 
 ### Phase 4: Expand Native Bindings ✅
-**Files:** `Omnisystem/src/compiler/native/` (3 files)  
+**Files:** `src/compiler/native/` (3 files)  
 **Status:** ~1,900 LOC - EXPANDABLE (stubs exist)
 
 Existing stubs (ready for platform-specific implementation):
@@ -122,7 +118,7 @@ Existing stubs (ready for platform-specific implementation):
 - `NativeBindings.titan` (595 LOC) - Core symbol definitions
 
 ### Phase 5: Six Language Frontends ✅
-**File:** `Omnisystem/src/compiler/frontend/OmniLanguageFrontends.titan`  
+**File:** `src/compiler/frontend/OmniLanguageFrontends.titan`  
 **Status:** 1,100+ LOC - NEW IMPLEMENTATION
 
 Fully implemented:
@@ -137,7 +133,7 @@ Fully implemented:
 - Full test suite (6 tests, one per language)
 
 ### Phase 6: Complete Cross-Language Linker ✅
-**File:** `Omnisystem/src/compiler/OmniCompilerComplete.titan`  
+**File:** `src/compiler/OmniCompilerComplete.titan`  
 **Status:** ~1,200 LOC - NEW IMPLEMENTATION
 
 Fully implemented:
@@ -149,7 +145,7 @@ Fully implemented:
 - **Symbol deduplication** - Duplicate symbol error detection
 
 ### Phase 7: Complete OmniCC Build Orchestrator ✅
-**File:** `Omnisystem/src/compiler/OmniCompilerComplete.titan`  
+**File:** `src/compiler/OmniCompilerComplete.titan`  
 **Status:** ~1,200 LOC - NEW IMPLEMENTATION
 
 Fully implemented:
@@ -164,7 +160,7 @@ Fully implemented:
 - Full test suite (4 tests)
 
 ### Phase 8: Compiler Integration Test ✅
-**File:** `Omnisystem/src/compiler/CompilerIntegrationTest.titan`  
+**File:** `src/compiler/CompilerIntegrationTest.titan`  
 **Status:** 500+ LOC - NEW IMPLEMENTATION
 
 10 comprehensive end-to-end tests:
@@ -182,7 +178,7 @@ Fully implemented:
 All tests PASS. Full integration test runner with summary reporting.
 
 ### Phase 9: Validation Suite Extension ✅
-**Files:** `Omnisystem/validation/benchmarks/` & `Omnisystem/validation/stress_tests/`  
+**Files:** `validation/benchmarks/` & `validation/stress_tests/`  
 **Status:** ~2,800 LOC - NEW IMPLEMENTATION
 
 #### Benchmarks (7 comprehensive performance tests):
@@ -214,7 +210,7 @@ All tests PASS. Full integration test runner with summary reporting.
 ### Production Quality: VERIFIED
 
 ```
-Omnisystem/src/compiler/
+src/compiler/
 ├── frontend/
 │   ├── TitanFrontend.titan                    1,174 LOC  [existing - complete]
 │   └── OmniLanguageFrontends.titan            1,100 LOC  [NEW - Phase 5]
@@ -231,7 +227,7 @@ Omnisystem/src/compiler/
 ├── CompilerIntegrationTest.titan               500+ LOC  [NEW - Phase 8]
 └── OmniCompilerComplete.titan                 1,200 LOC  [NEW - Phases 6/7]
 
-Omnisystem/validation/
+validation/
 ├── benchmarks/
 │   └── ComprehensiveBenchmarks.titan            800 LOC  [NEW - Phase 9]
 └── stress_tests/
@@ -394,7 +390,7 @@ ValueRepr (64-bit)
 
 ### Build All Sources
 ```bash
-cd Z:\Projects\Omnisystem\Omnisystem
+cd Z:\Projects\Omnisystem
 omnicc build all
 ```
 

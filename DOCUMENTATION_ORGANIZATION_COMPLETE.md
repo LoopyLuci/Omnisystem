@@ -4,7 +4,7 @@
 
 An audit on 2026-09-14 checked this document's file-count claims against
 the actual repository. This document claims 822 total documentation files
-(662 active + 160 archived). As of this correction, `Omnisystem/docs/`
+(662 active + 160 archived). As of this correction, `docs/`
 contains **528** `.md` files total (active plus its own `_Archive/`
 subtree) — well short of 822, and the gap has widened further since this
 correction batch itself just archived another ~126 status/completion docs

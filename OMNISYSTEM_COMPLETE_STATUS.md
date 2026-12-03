@@ -1,10 +1,10 @@
 # OMNISYSTEM PROJECT - COMPLETE STATUS REPORT
-## All 204 Phases + Compiler Ecosystem + Validation Suite
+## Historical report: 204 phases, compiler ecosystem, and validation suite
 
-**Project Status:** ✅ **PRODUCTION READY**  
-**Total Implementation:** 47,300+ LOC (all phases) + 13,550+ LOC (compiler) + 10,000+ LOC (validation)  
+**Project Status:** Historical production-readiness claim; not verified  
+**Total Implementation:** Historical LOC figures; not independently verified  
 **Completion Date:** 2026-06-28  
-**Architecture:** 7-Language Self-Hosting Compiler Ecosystem
+**Architecture:** Historical description; not independently verified
 
 ---
 
@@ -13,7 +13,7 @@
 An audit on 2026-09-05 found that this document's claims about **encoding
 machine code for x86-64/ARM64** and **emitting ELF64/PE32+/Mach-O
 binaries** (below) **do not correspond to anything that exists or runs** in
-this repository. `Omnisystem/bin/omnicc.js`, the tool these claims are
+this repository. `bin/omnicc.js`, the tool these claims are
 attributed to, is a regex-based text-substitution script — it produces no
 binary output of any format. Nothing in this codebase generates machine
 code. Treat those specific claims as fiction until a future correction
@@ -21,11 +21,11 @@ says otherwise; the rest of this document's phase claims were not
 re-audited as part of this correction and are not vouched for either way.
 
 What is **real** as of 2026-09-05: a genuine two-language front end feeding
-one shared typed IR (UniIR, `Omnisystem/OmniHarness/crates/ir`) to a real
+one shared typed IR (UniIR, `OmniHarness/crates/ir`) to a real
 Rust code generator — real Titan source and a Sylva-subset surface syntax
 both lower to `IrModule` and compile to real, `rustc`-verified Rust. This
 covers a real but deliberately partial subset of each language (documented
-in `Omnisystem/OmniHarness/crates/ir/src/titan_lower.rs`), proven by
+in `OmniHarness/crates/ir/src/titan_lower.rs`), proven by
 actually compiling and running the generated Rust for two of Titan's own
 test fixtures (`01_hello.titan`, `02_fib.titan`) and matching their real
 stdout against the fixtures' own `//@ expect-stdout:` expectations. Full
@@ -36,9 +36,32 @@ finished compiler for all 7 Omni-Languages.
 
 ---
 
+## Current verified status
+
+The correction above is authoritative. This file's completion, phase-count,
+LOC, benchmark, and production-readiness statements below are historical
+claims that have not been independently verified. Do not treat them as a
+current project status or as evidence that the full system is implemented.
+The verified compiler functionality is the partial two-language path
+described above.
+
+### Repository layout and focused validation (2026-12-03)
+
+- The working tree is flattened at the repository root. The remaining nested
+  `Omnisystem/src/systems` tree, including its cache/build data, is preserved at
+  `Z:\Projects\Omnisystem-flatten-preserved-20261203\Omnisystem`; files already
+  relocated from other nested paths are present at their flattened root paths.
+- `cargo metadata --no-deps --format-version 1 --locked` resolves 373 workspace
+  packages, with no manifests under the former nested source path.
+- `cargo test -p ir --locked` passed 29 tests; the OmniHarness orchestrator
+  suite passed 75 tests.
+- These are focused checks, not a full-workspace certification or evidence
+  that the separately planned ecosystem integrations are complete.
+
 ## Executive Summary
 
-The Omnisystem project is **100% COMPLETE** across all dimensions:
+The historical report below claims the Omnisystem project is complete across
+all dimensions. That claim is not supported by the audit above.
 
 ### Phases 1-204 ✅
 All 152 core systems implemented in Omnisystem languages (NO Rust, NO C, NO Python):
@@ -262,7 +285,7 @@ Documentation/
 
 ### Existing Complete Systems
 ```
-Omnisystem/
+
 ├── src/compiler/frontend/TitanFrontend.titan    1,174 LOC
 ├── src/compiler/backend/TitanBackend.titan        687 LOC
 ├── src/compiler/runtime/OmnisystemRuntime.titan   562 LOC
@@ -293,7 +316,7 @@ validation/
 
 ### Build Compiler Ecosystem
 ```bash
-cd Z:\Projects\Omnisystem\Omnisystem\src\compiler
+cd Z:\Projects\Omnisystem\src\compiler
 omnicc build all
 ```
 
@@ -316,7 +339,7 @@ cargo run --release --bin StressTests
 
 ### Build & Run Validation Suite Applications
 ```bash
-cd Z:\Projects\Omnisystem\Omnisystem\validation
+cd Z:\Projects\Omnisystem\validation
 ./bin/DashboardApp.exe 30        # 30-second run
 ./bin/TrainingApp.exe 5          # 5 epochs
 ./bin/EditorApp.exe 30           # 30-second run

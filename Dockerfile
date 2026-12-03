@@ -24,10 +24,10 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy built binary from builder
-COPY --from=builder /app/Omnisystem/target/release/omnisystem* /usr/local/bin/
+COPY --from=builder /app/target/release/omnisystem* /usr/local/bin/
 
 # Copy documentation
-COPY --from=builder /app/Omnisystem/docs /omnisystem/docs
+COPY --from=builder /app/docs /omnisystem/docs
 
 # Create app directory
 RUN mkdir -p /omnisystem/config /omnisystem/data /omnisystem/logs
