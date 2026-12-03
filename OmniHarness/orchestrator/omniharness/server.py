@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
+from .ecosystem import ECOSYSTEM_SCHEMA_VERSION, EcosystemRegistry
 from .models.router import ModelRouter
 from .models.base import ChatMessage, ChatRequest, ToolDef
 from .substrate import (
@@ -40,6 +41,7 @@ episodic:  EpisodicMemory | None = None
 graph:     KnowledgeGraph | None = None
 grpc:      GrpcClient    | None = None
 clj:       CljClient     = CljClient()  # HTTP, connectionless — no connect/close needed
+ecosystem = EcosystemRegistry()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -150,6 +152,22 @@ async def health():
             logger.exception("Kernel gRPC health check failed")
     clj_ok = await clj.health()
     return {"status": "ok", "providers": providers, "kernel": kernel_ok, "clj_orchestrator": clj_ok, "version": "1.0.0"}
+
+@app.get("/api/ecosystem/integrations")
+async def ecosystem_integrations():
+    """List known integrations without exposing configured endpoint values."""
+    return {
+        "schema_version": ECOSYSTEM_SCHEMA_VERSION,
+        "integrations": ecosystem.list_integrations(),
+    }
+
+@app.get("/api/ecosystem/health")
+async def ecosystem_health():
+    """Probe only explicitly configured, read-only health URLs."""
+    return {
+        "schema_version": ECOSYSTEM_SCHEMA_VERSION,
+        "integrations": await ecosystem.health_snapshot(),
+    }
 
 # ── Clojure orchestrator (HTN planner / policy engine) ──────────────────────────
 

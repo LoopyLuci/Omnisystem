@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from omniharness import ecosystem
+from omniharness.ecosystem import EcosystemRegistry, INTEGRATIONS
+
+
+@pytest.fixture
+def clear_health_urls(monkeypatch):
+    for integration in INTEGRATIONS:
+        if integration.health_url_env:
+            monkeypatch.delenv(integration.health_url_env, raising=False)
+
+
+def test_catalog_covers_requested_integrations_once():
+    ids = [integration.id for integration in INTEGRATIONS]
+    assert len(ids) == len(set(ids))
+    assert {
+        "omarchy",
+        "nixos",
+        "qubes",
+        "sashos",
+        "compute_fabric",
+        "model_mistress",
+        "browzeit",
+        "transferd",
+        "transfer_daemon",
+        "clustered_file_server",
+        "pevv",
+        "system_watchdog",
+        "drive_tier",
+        "agent_sentinel",
+        "cacheit",
+        "nlp_cli",
+        "amtp",
+        "igpu_shim",
+        "noema",
+    } == set(ids)
+
+
+def test_listing_does_not_expose_configured_health_urls(monkeypatch):
+    env_name = "OMNI_ECOSYSTEM_MODEL_MISTRESS_HEALTH_URL"
+    monkeypatch.setenv(env_name, "http://127.0.0.1:8080/health")
+
+    entry = next(
+        item
+        for item in EcosystemRegistry().list_integrations()
+        if item["id"] == "model_mistress"
+    )
+
+    assert entry["configured"] is True
+    assert "http://127.0.0.1:8080/health" not in repr(entry)
+
+
+@pytest.mark.asyncio
+async def test_health_checks_only_explicitly_configured_services(
+    monkeypatch, clear_health_urls
+):
+    monkeypatch.setenv("OMNI_ECOSYSTEM_MODEL_MISTRESS_HEALTH_URL", "http://localhost/health")
+    requested_urls: list[str] = []
+
+    class FakeResponse:
+        status_code = 204
+
+    class FakeAsyncClient:
+        def __init__(self, *, timeout: float, follow_redirects: bool):
+            assert timeout == 2.0
+            assert follow_redirects is False
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc_value, traceback):
+            return None
+
+        async def get(self, url: str):
+            requested_urls.append(url)
+            return FakeResponse()
+
+    monkeypatch.setattr(ecosystem, "AsyncClient", FakeAsyncClient)
+    results = await EcosystemRegistry().health_snapshot()
+    by_id = {result["id"]: result for result in results}
+
+    assert requested_urls == ["http://localhost/health"]
+    assert by_id["model_mistress"]["status"] == "healthy"
+    assert by_id["model_mistress"]["healthy"] is True
+    assert by_id["cacheit"]["status"] == "not_configured"
+    assert by_id["browzeit"]["status"] == "not_available"
+
+
+@pytest.mark.asyncio
+async def test_health_rejects_urls_with_credentials_or_query(
+    monkeypatch, clear_health_urls
+):
+    env_name = "OMNI_ECOSYSTEM_MODEL_MISTRESS_HEALTH_URL"
+    monkeypatch.setenv(env_name, "http://user:password@localhost/health")
+    results = await EcosystemRegistry().health_snapshot()
+    model_mistress = next(result for result in results if result["id"] == "model_mistress")
+    assert model_mistress["status"] == "invalid_configuration"
+
+    monkeypatch.setenv(env_name, "http://localhost:99999/health")
+    results = await EcosystemRegistry().health_snapshot()
+    model_mistress = next(result for result in results if result["id"] == "model_mistress")
+    assert model_mistress["status"] == "invalid_configuration"
+
+    monkeypatch.setenv(env_name, "http://localhost/health?token=hidden")
+    results = await EcosystemRegistry().health_snapshot()
+    model_mistress = next(result for result in results if result["id"] == "model_mistress")
+    assert model_mistress["status"] == "invalid_configuration"
+
+
+@pytest.mark.asyncio
+async def test_health_reports_non_success_status(monkeypatch, clear_health_urls):
+    monkeypatch.setenv("OMNI_ECOSYSTEM_MODEL_MISTRESS_HEALTH_URL", "http://localhost/health")
+
+    class FakeResponse:
+        status_code = 503
+
+    class FakeAsyncClient:
+        def __init__(self, *, timeout: float, follow_redirects: bool):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc_value, traceback):
+            return None
+
+        async def get(self, url: str):
+            return FakeResponse()
+
+    monkeypatch.setattr(ecosystem, "AsyncClient", FakeAsyncClient)
+    results = await EcosystemRegistry().health_snapshot()
+    model_mistress = next(result for result in results if result["id"] == "model_mistress")
+    assert model_mistress["status"] == "unhealthy"
+    assert model_mistress["healthy"] is False
+
+
+@pytest.mark.asyncio
+async def test_health_reports_transport_errors_without_exposing_url(
+    monkeypatch, clear_health_urls, caplog
+):
+    env_name = "OMNI_ECOSYSTEM_MODEL_MISTRESS_HEALTH_URL"
+    health_url = "http://localhost/health"
+    monkeypatch.setenv(env_name, health_url)
+
+    class FakeAsyncClient:
+        def __init__(self, *, timeout: float, follow_redirects: bool):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc_value, traceback):
+            return None
+
+        async def get(self, url: str):
+            raise httpx.ConnectError("connection refused", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(ecosystem, "AsyncClient", FakeAsyncClient)
+    results = await EcosystemRegistry().health_snapshot()
+    model_mistress = next(result for result in results if result["id"] == "model_mistress")
+
+    assert model_mistress["status"] == "unreachable"
+    assert health_url not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_ecosystem_routes_are_read_only_and_catalog_only_by_default(
+    monkeypatch, clear_health_urls
+):
+    from omniharness.server import app
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        catalog = await client.get("/api/ecosystem/integrations")
+        health = await client.get("/api/ecosystem/health")
+
+    assert catalog.status_code == 200
+    assert health.status_code == 200
+    assert catalog.json()["schema_version"] == "1.0"
+    assert health.json()["schema_version"] == "1.0"
+    assert len(catalog.json()["integrations"]) == len(INTEGRATIONS)
+    assert {item["status"] for item in health.json()["integrations"]} <= {
+        "not_available",
+        "not_configured",
+    }
