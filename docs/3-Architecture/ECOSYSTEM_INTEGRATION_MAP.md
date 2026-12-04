@@ -226,13 +226,27 @@ builds are still unverified. Do not advance to source integration on the
 strength of this snapshot; resolve those gates and obtain the result of the
 previously observed ComputeFabric test before relying on it.
 
-### Current phase execution status (updated after commit `65c46f3`, 2026-12-03)
+### Integration-branch CI validation (2026-12-03 23:16 -05:00)
+
+The feature branch was published without merging and the orchestrator workflow
+was manually dispatched against `91715e29bd567bdb8d113c1753cfa849fe601d9e`.
+Run [47265254709](https://github.com/LoopyLuci/Omnisystem/actions/runs/47265254709)
+completed successfully: package compilation, server import, orchestrator tests,
+and informational Ruff job passed; `pip-audit -r requirements.txt` reported no
+known vulnerabilities in the declared dependency graph. An earlier full
+environment audit reported three advisories in runner-provided `setuptools
+79.0.1`; the workflow was scoped to declared project dependencies rather than
+misattributing that ambient package to the application. This does not certify
+the whole workspace, external projects, or unpinned future dependency
+resolution.
+
+### Current phase execution status (updated after CI validation, 2026-12-03)
 
 | Phase | State | Evidence and remaining gate |
 |---|---|---|
-| 0 — Baseline and ownership | **In progress; exit gate not met** | The inventory and CI observations above are a 22:58 point-in-time snapshot, not a refreshed approval record. Resolve dirty-worktree ownership, pin approved clean revisions, collect owner/license/API evidence, and obtain the result of the previously observed ComputeFabric test. CI history is incomplete or failing for multiple checkouts and generally does not match local HEAD. |
+| 0 — Baseline and ownership | **In progress; exit gate not met** | The upstream inventory and CI observations above are a 22:58 point-in-time snapshot, not a refreshed approval record. Resolve dirty-worktree ownership, pin approved clean revisions, collect owner/license/API evidence, and obtain the result of the previously observed ComputeFabric test. External CI history is incomplete or failing for multiple checkouts and generally does not match local HEAD. |
 | 1 — Scope and contracts | **Partial; exit gate not met** | Ecosystem catalog, health, and command-catalog responses are typed, versioned `1.0`, and published in OpenAPI. The read-only command registry names two operations, declared capabilities, client surfaces, and effects; it explicitly marks authorization as not enforced. Owner-reviewed service manifests, actual capability-grant enforcement, threat-model sign-off, and provider-owner review remain open. |
-| 2 — Build and supply chain | **Partial; exit gate not met** | 94 orchestrator tests pass locally and the Python workflow runs them. CI has not been observed on the current working changes. Focused Ruff reports 18 existing findings in the large CLI/server modules (none on the new registry lines); dependency auditing and action/dependency pinning remain incomplete. |
+| 2 — Build and supply chain | **Partial; exit gate not met** | 94 orchestrator tests pass locally; CI run `47265254709` passes on exact SHA `91715e29b`, and the declared requirements audit reports no known vulnerabilities. Ruff remains informational and the local full check reports 18 existing findings in the large CLI/server modules (none on the new registry lines); dependencies and actions are not fully pinned. |
 | 3 — Local-first UX | **Partial; exit gate not met** | CLI commands, the keyboard-driven TUI, and the Workspace System Health panel expose the same read-only command catalog alongside integration and health views. Validation: `svelte-check` reports zero errors and 11 existing warnings; Vite production build and the Tauri `workspace` binary check succeed. Localization, broader parity, authorization UX, accessibility acceptance, and user testing remain open. |
 | 4 — Service lifecycle and controls | **Not started** | Existing health probes are read-only; lifecycle supervision, permission matrix, and failure-injection acceptance remain open. |
 | 5 — AI, agents, browser, secrets, generation | **Not started** | Catalog metadata is not a provider, approval, secret-grant, or generation-job integration. |
