@@ -17,20 +17,31 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
-from .ecosystem import ECOSYSTEM_SCHEMA_VERSION, EcosystemRegistry
-from .models.router import ModelRouter
-from .models.base import ChatMessage, ChatRequest, ToolDef
-from .substrate import (
-    Governor, Budget, CapabilityPolicy, SwarmCoordinator, AgentSpec,
-    RagPipeline, run_ensemble, DistillationDatasetBuilder,
+from .clj_client import CljClient
+from .ecosystem import (
+    ECOSYSTEM_SCHEMA_VERSION,
+    EcosystemHealthResponse,
+    EcosystemIntegrationsResponse,
+    EcosystemRegistry,
 )
-from .react.engine import ReActEngine
-from .react.tools import get_registry
-from .memory.vector import VectorClient
+from .grpc_client import GrpcClient
 from .memory.episodic import EpisodicMemory
 from .memory.graph import KnowledgeGraph
-from .grpc_client import GrpcClient
-from .clj_client import CljClient
+from .memory.vector import VectorClient
+from .models.base import ChatMessage, ChatRequest, ToolDef
+from .models.router import ModelRouter
+from .react.engine import ReActEngine
+from .react.tools import get_registry
+from .substrate import (
+    AgentSpec,
+    Budget,
+    CapabilityPolicy,
+    DistillationDatasetBuilder,
+    Governor,
+    RagPipeline,
+    SwarmCoordinator,
+    run_ensemble,
+)
 
 # ── Globals ───────────────────────────────────────────────────────────────────
 
@@ -46,7 +57,9 @@ ecosystem = EcosystemRegistry()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     global router, react_eng, vec_store, episodic, graph, grpc
-    import dotenv; dotenv.load_dotenv()
+    import dotenv
+
+    dotenv.load_dotenv()
 
     router    = ModelRouter()
     router.register_from_env()
@@ -153,21 +166,27 @@ async def health():
     clj_ok = await clj.health()
     return {"status": "ok", "providers": providers, "kernel": kernel_ok, "clj_orchestrator": clj_ok, "version": "1.0.0"}
 
-@app.get("/api/ecosystem/integrations")
-async def ecosystem_integrations():
+@app.get(
+    "/api/ecosystem/integrations",
+    response_model=EcosystemIntegrationsResponse,
+)
+async def ecosystem_integrations() -> EcosystemIntegrationsResponse:
     """List known integrations without exposing configured endpoint values."""
-    return {
-        "schema_version": ECOSYSTEM_SCHEMA_VERSION,
-        "integrations": ecosystem.list_integrations(),
-    }
+    return EcosystemIntegrationsResponse(
+        schema_version=ECOSYSTEM_SCHEMA_VERSION,
+        integrations=ecosystem.list_integrations(),
+    )
 
-@app.get("/api/ecosystem/health")
-async def ecosystem_health():
+@app.get(
+    "/api/ecosystem/health",
+    response_model=EcosystemHealthResponse,
+)
+async def ecosystem_health() -> EcosystemHealthResponse:
     """Probe only explicitly configured, read-only health URLs."""
-    return {
-        "schema_version": ECOSYSTEM_SCHEMA_VERSION,
-        "integrations": await ecosystem.health_snapshot(),
-    }
+    return EcosystemHealthResponse(
+        schema_version=ECOSYSTEM_SCHEMA_VERSION,
+        integrations=await ecosystem.health_snapshot(),
+    )
 
 # ── Clojure orchestrator (HTN planner / policy engine) ──────────────────────────
 

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from omniharness import ecosystem
-from omniharness.ecosystem import EcosystemRegistry, INTEGRATIONS
+from omniharness.ecosystem import INTEGRATIONS, EcosystemRegistry
 
 
 @pytest.fixture
@@ -37,7 +37,67 @@ def test_catalog_covers_requested_integrations_once():
         "amtp",
         "igpu_shim",
         "noema",
+        "quantum_simulation",
+        "uosc_kernel",
     } == set(ids)
+
+
+def test_catalog_phases_match_the_delivery_roadmap():
+    phases = {integration.id: integration.phase for integration in INTEGRATIONS}
+
+    assert phases == {
+        "omarchy": 3,
+        "nixos": 7,
+        "qubes": 8,
+        "sashos": 8,
+        "compute_fabric": 6,
+        "model_mistress": 5,
+        "browzeit": 5,
+        "transferd": 6,
+        "transfer_daemon": 6,
+        "clustered_file_server": 6,
+        "pevv": 5,
+        "system_watchdog": 4,
+        "drive_tier": 6,
+        "agent_sentinel": 5,
+        "cacheit": 6,
+        "nlp_cli": 5,
+        "amtp": 12,
+        "igpu_shim": 10,
+        "noema": 10,
+        "quantum_simulation": 10,
+        "uosc_kernel": 11,
+    }
+
+
+def test_ecosystem_response_contracts_are_published_in_openapi():
+    from omniharness.server import app
+
+    schemas = app.openapi()["components"]["schemas"]
+    catalog_response = schemas["EcosystemIntegrationsResponse"]
+    health_response = schemas["EcosystemHealthResponse"]
+
+    assert catalog_response["properties"]["schema_version"]["const"] == "1.0"
+    assert "schema_version" in catalog_response["required"]
+    assert catalog_response["properties"]["integrations"]["items"]["$ref"].endswith(
+        "/EcosystemIntegration"
+    )
+    assert health_response["properties"]["schema_version"]["const"] == "1.0"
+    assert "schema_version" in health_response["required"]
+    assert health_response["properties"]["integrations"]["items"]["$ref"].endswith(
+        "/EcosystemHealth"
+    )
+    assert {
+        "id",
+        "name",
+        "category",
+        "planned_phase",
+        "maturity",
+        "adapter_scope",
+        "health_url_environment_variable",
+        "configured",
+    } <= set(schemas["EcosystemIntegration"]["properties"])
+    assert {"id", "status", "healthy"} <= set(schemas["EcosystemHealth"]["properties"])
 
 
 def test_listing_does_not_expose_configured_health_urls(monkeypatch):

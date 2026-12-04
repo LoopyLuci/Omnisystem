@@ -16,14 +16,22 @@ import asyncio
 import json
 import os
 import sys
-from typing import Optional
+from typing import Optional, TypeVar
 
+import httpx
 import typer
+from pydantic import BaseModel, ValidationError
+from rich import print as rprint
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.prompt import Prompt
 from rich.table import Table
-from rich import print as rprint
+
+from omniharness.ecosystem import (
+    EcosystemHealthResponse,
+    EcosystemIntegrationsResponse,
+)
 
 app = typer.Typer(
     name="omniharness",
@@ -32,6 +40,12 @@ app = typer.Typer(
     rich_markup_mode="rich",
 )
 console = Console()
+EcosystemResponseT = TypeVar("EcosystemResponseT", bound=BaseModel)
+ecosystem_app = typer.Typer(
+    help="Inspect configured ecosystem integrations.",
+    no_args_is_help=True,
+)
+app.add_typer(ecosystem_app, name="ecosystem")
 
 
 def _get_router():
@@ -242,6 +256,149 @@ async def _health_async():
         table.add_row(provider, status, default)
 
     console.print(table)
+
+
+# ── ecosystem ────────────────────────────────────────────────────────────────
+
+def _ecosystem_request(
+    path: str,
+    base_url: str,
+    response_model: type[EcosystemResponseT],
+) -> EcosystemResponseT:
+    base_url = base_url.strip().rstrip("/")
+    if not base_url:
+        console.print("[red]OmniHarness API base URL cannot be empty.[/red]")
+        raise typer.Exit(2)
+
+    try:
+        with httpx.Client(timeout=3.0, follow_redirects=False) as client:
+            response = client.get(f"{base_url}{path}")
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        console.print(
+            f"[red]Ecosystem API request failed ({type(exc).__name__}).[/red] "
+            "Check the local OmniHarness server and API URL."
+        )
+        raise typer.Exit(1) from exc
+    except ValueError as exc:
+        console.print("[red]Ecosystem API returned invalid JSON.[/red]")
+        raise typer.Exit(1) from exc
+
+    if not isinstance(payload, dict) or payload.get("schema_version") != "1.0":
+        console.print("[red]Ecosystem API returned an unsupported response schema.[/red]")
+        raise typer.Exit(1)
+
+    try:
+        return response_model.model_validate(payload)
+    except ValidationError as exc:
+        console.print("[red]Ecosystem API returned an invalid response schema.[/red]")
+        raise typer.Exit(1) from exc
+
+
+@ecosystem_app.command("list")
+def ecosystem_list(
+    json_out: bool = typer.Option(False, "--json", help="Print the response as JSON"),
+    base_url: str = typer.Option(
+        os.getenv("OMNIHARNESS_API_URL", "http://127.0.0.1:8080"),
+        "--base-url",
+        help="OmniHarness API base URL (or set OMNIHARNESS_API_URL)",
+    ),
+):
+    """List ecosystem integrations and their configured adapter scope."""
+    payload = _ecosystem_request(
+        "/api/ecosystem/integrations",
+        base_url,
+        EcosystemIntegrationsResponse,
+    )
+    if json_out:
+        print(json.dumps(payload.model_dump(mode="json"), indent=2))
+        return
+
+    table = Table(title="Ecosystem Integrations", show_header=True, header_style="bold")
+    table.add_column("Integration", style="cyan")
+    table.add_column("Category")
+    table.add_column("Phase", justify="right")
+    table.add_column("Maturity")
+    table.add_column("Adapter")
+
+    for item in payload.integrations:
+        table.add_row(
+            item.name,
+            item.category,
+            str(item.planned_phase),
+            item.maturity,
+            item.adapter_scope,
+        )
+    console.print(table)
+
+
+@ecosystem_app.command("health")
+def ecosystem_health(
+    json_out: bool = typer.Option(False, "--json", help="Print the response as JSON"),
+    base_url: str = typer.Option(
+        os.getenv("OMNIHARNESS_API_URL", "http://127.0.0.1:8080"),
+        "--base-url",
+        help="OmniHarness API base URL (or set OMNIHARNESS_API_URL)",
+    ),
+):
+    """Check health only for integrations with explicitly configured URLs."""
+    payload = _ecosystem_request(
+        "/api/ecosystem/health",
+        base_url,
+        EcosystemHealthResponse,
+    )
+    if json_out:
+        print(json.dumps(payload.model_dump(mode="json"), indent=2))
+        return
+
+    table = Table(title="Ecosystem Health", show_header=True, header_style="bold")
+    table.add_column("Integration", style="cyan")
+    table.add_column("Status")
+    table.add_column("Healthy", justify="center")
+
+    for item in payload.integrations:
+        healthy = item.healthy
+        table.add_row(
+            item.id,
+            item.status,
+            "—" if healthy is None else str(bool(healthy)),
+        )
+    console.print(table)
+
+
+@ecosystem_app.command("tui")
+def ecosystem_tui(
+    base_url: str = typer.Option(
+        os.getenv("OMNIHARNESS_API_URL", "http://127.0.0.1:8080"),
+        "--base-url",
+        help="OmniHarness API base URL (or set OMNIHARNESS_API_URL)",
+    ),
+):
+    """Open a keyboard-driven, read-only ecosystem status menu."""
+    console.print(
+        Panel(
+            "Choose a view. Output remains in the terminal scrollback; press q to exit.",
+            title="OmniHarness Ecosystem",
+            border_style="cyan",
+        )
+    )
+    while True:
+        action = Prompt.ask(
+            "[bold]View[/bold]",
+            choices=["list", "health", "q"],
+            default="q",
+        )
+        if action == "q":
+            return
+
+        try:
+            if action == "list":
+                ecosystem_list(json_out=False, base_url=base_url)
+            else:
+                ecosystem_health(json_out=False, base_url=base_url)
+        except typer.Exit:
+            console.print("The request failed. Choose another view or press q to exit.")
 
 
 # ── serve ──────────────────────────────────────────────────────────────────────

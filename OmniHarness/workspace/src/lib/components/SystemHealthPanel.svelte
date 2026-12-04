@@ -10,6 +10,7 @@
    * - Crash recovery notice (if applicable)
    */
   import { onMount, onDestroy } from 'svelte';
+  import { invoke } from '@tauri-apps/api/core';
   import { ipcHealth, permanentFailureCount } from '$lib/stores/ipcHealth';
   import { resilientInvoke } from '$lib/utils/ipc';
 
@@ -35,11 +36,59 @@
   // ── Recovery ─────────────────────────────────────────────────────────────
   let crashRecovered = false;
 
+  interface EcosystemIntegration {
+    id: string;
+    name: string;
+    category: string;
+    planned_phase: number;
+    maturity: string;
+    adapter_scope: string;
+    health_url_environment_variable: string | null;
+    configured: boolean;
+  }
+  interface EcosystemHealth {
+    id: string;
+    status: string;
+    healthy: boolean | null;
+  }
+  let integrations: EcosystemIntegration[] = [];
+  let integrationHealth: EcosystemHealth[] = [];
+  let ecosystemLoading = false;
+  let ecosystemErrors: string[] = [];
+  $: integrationHealthById = new Map(integrationHealth.map((entry) => [entry.id, entry]));
+
+  async function refreshEcosystemStatus() {
+    ecosystemLoading = true;
+    ecosystemErrors = [];
+    const [catalogResult, healthResult] = await Promise.allSettled([
+      invoke<EcosystemIntegration[]>('list_orchestrator_integrations'),
+      invoke<EcosystemHealth[]>('list_orchestrator_integration_health'),
+    ]);
+
+    if (catalogResult.status === 'fulfilled') {
+      integrations = catalogResult.value;
+    } else {
+      ecosystemErrors = [...ecosystemErrors, `Catalog: ${String(catalogResult.reason)}`];
+    }
+    if (healthResult.status === 'fulfilled') {
+      integrationHealth = healthResult.value;
+    } else {
+      ecosystemErrors = [...ecosystemErrors, `Health: ${String(healthResult.reason)}`];
+    }
+    ecosystemLoading = false;
+  }
+
+  function integrationStatus(id: string, configured: boolean) {
+    return integrationHealthById.get(id)?.status ?? (configured ? 'not checked' : 'not configured');
+  }
+
   // ── Tauri event listener ──────────────────────────────────────────────────
   let unlisten: (() => void) | null = null;
   let unlistenRecovery: (() => void) | null = null;
 
   onMount(async () => {
+    void refreshEcosystemStatus();
+
     // Listen for sidecar health updates emitted by lib.rs watchdog.
     try {
       const { listen } = await import('@tauri-apps/api/event');
@@ -91,6 +140,40 @@
   {/if}
 
   <!-- ── Sidecar dots ───────────────────────────────────────────────────── -->
+  <section class="section">
+    <h3 class="section-title">
+      Ecosystem integrations
+      <button
+        class="refresh-btn"
+        on:click={refreshEcosystemStatus}
+        disabled={ecosystemLoading}
+        aria-label="Refresh ecosystem integration status"
+      >{ecosystemLoading ? 'Loading…' : 'Refresh'}</button>
+    </h3>
+    {#each ecosystemErrors as error}
+      <p class="ecosystem-error" role="status">{error}</p>
+    {/each}
+    {#if integrations.length === 0 && !ecosystemLoading && ecosystemErrors.length === 0}
+      <p class="empty-msg">No integrations are listed by OmniHarness.</p>
+    {/if}
+    <ul class="integration-list">
+      {#each integrations as integration (integration.id)}
+        <li class="integration-row">
+          <div class="integration-info">
+            <strong>{integration.name}</strong>
+            <span>{integration.category} · Phase {integration.planned_phase} · {integration.maturity}</span>
+          </div>
+          <span
+            class="integration-status"
+            class:healthy={integrationStatus(integration.id, integration.configured) === 'healthy'}
+            class:unhealthy={integrationStatus(integration.id, integration.configured) === 'unhealthy'}
+            title={integration.adapter_scope}
+          >{integrationStatus(integration.id, integration.configured)}</span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+
   <section class="section">
     <h3 class="section-title">Sidecars</h3>
     <ul class="sidecar-list">
@@ -202,6 +285,28 @@
     align-items: center;
     gap: 6px;
   }
+  .refresh-btn {
+    margin-left: auto;
+    border: 1px solid var(--border, #313244);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text, #cdd6f4);
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 6px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .refresh-btn:disabled { cursor: wait; opacity: 0.6; }
+  .ecosystem-error { color: #ef4444; font-size: 11px; margin: 0 0 6px; overflow-wrap: anywhere; }
+  .integration-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .integration-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .integration-info { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+  .integration-info strong { color: var(--text, #cdd6f4); font-size: 11px; }
+  .integration-info span { color: var(--text-muted, #6c7086); font-size: 10px; overflow-wrap: anywhere; }
+  .integration-status { color: var(--text-muted, #6c7086); font-size: 10px; text-align: right; }
+  .integration-status.healthy { color: #22c55e; }
+  .integration-status.unhealthy { color: #ef4444; }
 
   .badge {
     padding: 1px 6px;

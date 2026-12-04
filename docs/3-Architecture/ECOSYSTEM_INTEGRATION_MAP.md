@@ -2,7 +2,7 @@
 
 **Status:** Architecture baseline and staged integration plan. This document
 does not claim that the listed projects are already integrated into Omnisystem.
-**Reviewed:** 2026-12-02.
+**Reviewed:** 2026-12-03.
 
 ## Executive decision
 
@@ -25,9 +25,9 @@ The central product should be a set of opt-in profiles:
 
 The current Omnisystem checkout has a large root Cargo workspace and OmniHarness
 orchestration/API components, but those facts do not establish that it is a
-production OS, hypervisor, or unified runtime. The graph report currently in
-`graphify-out/` is a stale pre-flatten snapshot; validate paths against source
-and manifests, not that graph.
+production OS, hypervisor, or unified runtime. The graph report in
+`graphify-out/` is a path-rebased historical snapshot, not a full refresh;
+validate current paths and behavior against source and manifests.
 
 ## Product and trust boundaries
 
@@ -42,6 +42,35 @@ These are not interchangeable bases: Omarchy is a desktop/distribution
 experience, NixOS is declarative system construction, and Qubes is a
 security-focused compartmentalized OS. The compatible approach is separate
 deployment profiles over common service contracts, not a single hybrid image.
+
+## UOSC kernel boundary and current status
+
+**Audit snapshot: 2026-12-03.** UOSC is a kernel research/bring-up project,
+not the integration host for every product feature in this map. The current
+checked-in evidence is a portable Rust reference library with 64 passing tests
+and an x86-64 kernel whose status log records 22/22 QEMU checks at `-smp 2`.
+That kernel starts one application processor, tests its exception path, and
+parks it; it does not provide multi-core scheduling. Titan `.ti`/`.hlx` files
+are specifications, `.ax` files are unchecked proof sketches, and the Lean
+proofs cover only a limited subset. The old completion claims in UOSC's
+`docs/` tree are not implementation evidence.
+
+| Capability requested | Correct layer and current boundary |
+|---|---|
+| NixOS, Omarchy, Qubes OS, SashOS | Deployment or compatibility adapters owned by Omnisystem/platform projects. They are not UOSC kernel modules. Qubes remains the isolation authority; SashOS work requires owner approval. |
+| Desktop GUI, CLI, TUI, settings | User-space shell and shared command/service registry. UOSC has no user-facing shell or desktop interface. |
+| ModelMistress, NLP-CLI, agents, generated code/assets | Optional, isolated user-space services behind versioned APIs and explicit capability/approval policies. Never load model runtimes or generation pipelines into the kernel. |
+| Quantum simulation/emulation | Optional user-space workload/toolchain with explicit hardware capability detection; not a kernel requirement. |
+| “Quantum encryption” | Specify the actual threat and use case. Use standardized post-quantum cryptography from vetted implementations at the boot, transport, or service boundary; UOSC currently has no cryptography. |
+| Legacy OS transition | Separate installer/importer and migration tooling with backup, compatibility checks, rollback, and a tested per-platform support matrix. Do not promise arbitrary in-place kernel replacement. |
+
+Before any adapter depends on UOSC as a production platform, require: a
+general process and executable-loading model; a stable syscall/service ABI;
+per-core hardening and genuinely SMP-safe scheduling, memory, interrupt, and
+TLB handling; a real driver/storage/network foundation; a reviewed boot/update
+trust chain; pinned toolchains and dependencies; and automated CI/QEMU plus
+hardware qualification. Keep the kernel small and make higher-level features
+optional, separately versioned services.
 
 ## Feature map: Omarchy
 
@@ -115,6 +144,105 @@ documentation on the review date; it is not an independent audit or a claim
 that every advertised feature works. Several repositories have uncommitted
 changes. Preserve their current branches and worktrees; use pinned releases or
 reproducible commits for integration.
+
+### Phase 0 baseline snapshot (2026-12-03 22:58 -05:00)
+
+The external-project portion is a read-only point-in-time inventory, **not**
+an approval to use those checkouts as integration inputs. Status counts below
+are the number of short-status entries (an untracked directory is one entry),
+not a recursive file count. Root-level license filenames are markers only:
+their absence does not prove a repository or dependency is unlicensed. Workflow
+file counts do not establish that CI passes. No external-project source was
+copied or changed, and no active build was stopped.
+
+| Scope | Observed state | Phase 0 consequence |
+|---|---|---|
+| Omnisystem root | `wip/flattening-migration-worktree` at `8428955b2` (`Flatten Omnisystem project layout`); `cargo metadata --no-deps` reports 373 packages/members. The integration branch `feature/ecosystem-integration-upgrade` is at `81ae2dd00`, based on `8428955b`, but is not checked out here. | Flattening baseline is present. Integration code must be reviewed/ported as a separate change; the branch's older map must not overwrite this plan. |
+| Root worktree | UOSC submodule worktree is dirty (no staged pointer change shown); untracked integration map and build-related paths `docs/4-Languages/VERA/build/`, `scripts/build/`, and `src/tools/scripts/build/`. The old nested `Omnisystem/` directory is absent at the root. | Preserve these changes; inspect generated/untracked content before staging. This checkout is not clean. |
+| UOSC submodule | Detached at `ec4cf06`; local edits in README, docs, driver specifications, and kernel comments. | Keep these edits; don't update the submodule pointer or claim the submodule checkout is clean. |
+| Protected data | `_Archive` is a normal directory. `target` is a junction to `D:\cold\rust-targets\Omnisystem`. | Inventory before any movement; do not recursively delete or relocate either path. |
+| Active builds | The earlier process snapshot observed ComputeFabric `cargo test -j 1 -p cf-core -p cf-api` at PID 999484 compiling Cranelift to `D:\ClaudeCodeTemp\ComputeFabric\target-placement`. A later process-table check no longer found PID 999484; this does not establish whether those tests completed successfully. | The observed process is no longer present. Do not infer a passing result or remove its outputs; ask the project owner for the test result if it gates integration. |
+| Integration worktree | Separate `Z:\Projects\Omnisystem-ecosystem-upgrade` worktree on `feature/ecosystem-integration-upgrade`, based at `81ae2dd00`. Catalog phase labels now match this roadmap and include UOSC/quantum entries. The API publishes explicit versioned Pydantic response models for catalog and health, and the CLI validates responses against those models. The CLI provides read-only `ecosystem list`, `ecosystem health`, and a keyboard-driven `ecosystem tui`; the Workspace System Health panel reads the same endpoints through Tauri commands. The Python workflow installs test dependencies and runs `pytest`; the orchestrator suite passes 92 tests. Frontend type checks report zero errors (11 existing warnings), the UI production build succeeds, and `cargo check -p workspace --bin workspace` succeeds after fixing the standalone placeholder workspace boundary and enabling the already-used Windows threading API feature. The integration implementation is maintained on this feature branch and has not been merged into the root flattening worktree. | This is partial catalog, CLI/TUI, desktop display, and test-CI progress only; a shared command registry/capability contract is absent, Ruff and `pip-audit` remain informational, dependency inputs are not locked, and upstream approval gates are not complete. Cargo reports existing unrelated warnings. Review and port as a distinct change after Phase 0. |
+
+| Project checkout | HEAD | Branch | Git status snapshot | Root license file | Workflow files |
+|---|---|---|---|---|---|
+| SASHETT-3CL | `ee43fae` | `sash-shell-m3` | 17 entries: 9 modified, 8 untracked (including JVM crash logs) | none at root | 0 |
+| ComputeFabric | `a3036c0` | `main` | 7 untracked entries; previously observed test process ended, result unknown | none at root | 1 |
+| ModelMistress | `8b20eb8` | `main` | 1 modified path (`engines/rigel`) | none at root | 1 |
+| BrowzeIt | `d216183` | `main` | 17 untracked entries, including multiple nested browser projects | none at root | 0 |
+| Transferd | `306eadc` | `main` | 0 entries | `LICENSE` (MIT) | 1 |
+| TransferDaemon | `2b04126` | `tdov2-short-invite` | 0 entries | `LICENSE` (MIT) | 2 |
+| ClusteredFileServer | `d1ae32d` | `feat/cli-local-node` | 0 entries | none at root | 1 |
+| PEVV | `d73e921` | `main` | 0 entries | `LICENSE` (GPL-3.0) | 5 |
+| SystemWatchdog | `4236b42` | `feat/modelmistress-link` | 1 untracked entry (`.claude/`) | none at root | 0 |
+| DriveTier | `5b3717e` | `feat/named-folder-label` | 0 entries | none at root | 0 |
+| AgentSentinel | `6f0f83d` | `main` | 8 entries: 4 modified, 4 untracked | none at root | 2 |
+| CacheIt | `328e438` | `main` | 0 entries | none at root | 2 |
+| NLP_CLI | `b96e776` | `feat/desktop-gui` | 38 entries: 27 modified, 11 untracked (including Cargo logs) | `LICENSE` (MIT) | 1 |
+| AMTP | `0f38fcd` | `main` | 19 entries: 4 modified, 15 untracked | none at root | 1 (under untracked `.github/`) |
+| iGPU-shim | `60cbad5` | `main` | 0 entries | none at root | 0 |
+| NOEMA | `11352a8` | `main` | 0 entries | none at root | 0 |
+
+Git reported dubious ownership for the ModelMistress and TransferDaemon
+directories. Their revisions/status above were read using a command-scoped
+`safe.directory` exception; no global Git trust configuration was changed.
+This exception does not verify who created the worktrees or approve executing
+their code.
+
+### Latest GitHub Actions observation (2026-12-03 22:58 -05:00)
+
+This is the newest run returned by `gh run list` for each GitHub origin, not a
+claim that the checked-out dirty tree passed CI. A result is checkout-matched
+only when its SHA equals the local HEAD above. The returned history showed:
+
+| Repository | Workflow / branch | Run SHA | Latest result |
+|---|---|---|---|
+| SASHETT-3CL (`LoopyLuci/Sash`) | No runs returned | — | No evidence |
+| ComputeFabric | `CI` / `main` | `2bfe9f6` | Failure; different from checkout |
+| ModelMistress | `ci` / `main` | `99c5cbd` | Failure; different from checkout |
+| BrowzeIt | No GitHub origin detected | — | Not queried |
+| Transferd | `core` / `main` | `2249fca` | Queued; different from checkout |
+| TransferDaemon | `core-sync` / `main` | `b1b0ed1` | Success; different from checkout |
+| ClusteredFileServer | `proto` / `feat/gui-daemon-and-local-files` | `5e88099` | Success; different from checkout |
+| PEVV | `CodeQL` / `main` | `d73e921` | Success on checkout SHA, but this was CodeQL, not evidence that its test/build workflow passed |
+| SystemWatchdog | No runs returned | — | No evidence |
+| DriveTier | No runs returned | — | No evidence |
+| AgentSentinel | `CI` / `main` | `6f0f83d` | Failure on checkout SHA |
+| CacheIt | `CI` / `main` | `08f5b1c` | Failure; different from checkout |
+| NLP_CLI | `ci` / `feat/desktop-gui` | `6f462ce` | Success; different from checkout |
+| AMTP | No runs returned | — | No evidence |
+| iGPU-shim | `CI` / `main` | `a07c04c` | Failure; different from checkout |
+| NOEMA | No runs returned | — | No evidence |
+
+These results do not replace local clean-checkout builds, branch-specific
+acceptance, owner approval, or license/API review. In particular, do not treat
+a green run on a different commit or a security scan as proof that the current
+checkout is integration-ready.
+
+**Phase 0 remains open.** Clean Git status on some checkouts is not evidence of
+pinned release inputs. Owners, written approvals, license compatibility,
+authoritative CI results, API support levels, and complete clean-checkout
+builds are still unverified. Do not advance to source integration on the
+strength of this snapshot; resolve those gates and obtain the result of the
+previously observed ComputeFabric test before relying on it.
+
+### Current phase execution status (2026-12-03 22:58 -05:00)
+
+| Phase | State | Evidence and remaining gate |
+|---|---|---|
+| 0 — Baseline and ownership | **In progress; exit gate not met** | Workspace count, checkout revisions, dirty/untracked entries, root license markers, workflow counts, latest Actions observations, and the stopped-process observation were refreshed. Resolve dirty-worktree ownership, pin approved clean revisions, collect owner/license/API evidence, and obtain the result of the previously observed ComputeFabric test. CI history is incomplete or failing for multiple checkouts and generally does not match local HEAD. |
+| 1 — Scope and contracts | **Partial; exit gate not met** | Ecosystem catalog and health endpoints now have explicit Pydantic response models, schema version `1.0`, and OpenAPI entries; the CLI validates them and tests cover contract failures. No owner-reviewed service manifest, shared command/capability-grant contract, or threat-model sign-off exists yet. |
+| 2 — Build and supply chain | **Partial; exit gate not met** | 92 orchestrator tests pass locally and the Python workflow now runs them. CI has not yet been observed on the branch; Ruff and `pip-audit` remain informational, and dependencies/actions are not fully pinned. |
+| 3 — Local-first UX | **Partial; exit gate not met** | Read-only CLI list/health commands, a keyboard-driven ecosystem TUI, and the Workspace System Health panel consume the catalog/health API. `svelte-check` reports zero errors (11 existing warnings), Vite production build succeeds, and the Tauri backend compiles with `cargo check -p workspace --bin workspace`. Shared typed command registry, localization, broader GUI/TUI parity, and UX/accessibility acceptance remain open. |
+| 4 — Service lifecycle and controls | **Not started** | Existing health probes are read-only; lifecycle supervision, permission matrix, and failure-injection acceptance remain open. |
+| 5 — AI, agents, browser, secrets, generation | **Not started** | Catalog metadata is not a provider, approval, secret-grant, or generation-job integration. |
+| 6 — Fabric and data paths | **Not started** | No production transfer/compute/cache/storage integration or multi-node recovery evidence is delivered. |
+| 7 — NixOS/Omarchy profile | **Not started** | No flake or VM acceptance evidence is delivered. |
+| 8 — Qubes/SashOS adapters | **Not started** | No Qubes policy test evidence or SashOS owner-approved API agreement is available. |
+| 9 — Legacy transition | **Not started** | No supported migration matrix, verified backup/restore, or rollback implementation is delivered. |
+| 10 — GPU/quantum workloads | **Not started** | iGPU-shim/NOEMA remain experimental; no quantum simulator adapter or correctness baseline is delivered. |
+| 11 — UOSC promotion | **Not started** | Prior documentation corrections are not kernel hardening, an ABI, SMP safety, or production qualification. |
+| 12 — Release qualification | **Not started** | No release candidate, signed artifacts, full CI/security/accessibility reports, or operational acceptance is delivered. |
 
 | Project | Observed role and maturity | Best Omnisystem integration |
 |---|---|---|
@@ -213,93 +341,391 @@ the fabric, Qubes, NixOS, PEVV, CacheIt or optional AI/GPU components.
 
 ## Delivery order and exit gates
 
-### Phase 0 — Baseline and ownership (required before implementation)
+The phases are **quality gates, not calendar estimates**. A phase may be
+split into small reviewable changes, but its exit evidence must pass before
+dependent work is enabled. Independent upstream work may proceed in parallel
+only after the shared contracts in Phase 1 are agreed. “Flawless” cannot be
+guaranteed; the release standard below is designed to make failures detectable,
+contained, recoverable, and explicitly accepted rather than hidden.
 
-- Finish and review the separate Omnisystem flattening migration; its existing
-  `Omnisystem/` remainder and active build processes are unrelated blockers and
-  must not be mixed into this integration change.
-- Record each repo's commit, branch, dirty status, license, CI result, supported
-  platforms, API contract, owner and maturity in a machine-readable inventory.
-- Confirm each project owner approves the intended integration and identify
-  the canonical Transferd revision. Reconcile stale handovers with the actual
-  checked-out branches before relying on them.
-- Establish API contract tests and threat models for the shared command,
-  service manifest and capability grants.
+### Recommended first release
 
-**Exit:** clean, pinned source references; written owners; no integration based
-only on README feature claims.
+Target a **local-first Omnisystem release**, not the entire ecosystem at once:
+shared GUI/CLI/TUI command catalog and settings; one supported host/profile
+selected from Phase 0 evidence; read-only service discovery/health; optional
+ModelMistress access through its stable API; and signed, reproducible
+install/update/rollback artifacts. Do not make Qubes, SashOS, remote execution,
+agent write actions, durable clustered storage, GPU acceleration, quantum
+simulation, migration, or UOSC a dependency of this first release. Ship each
+later capability as an independently gated opt-in profile/provider.
 
-The current local-checkout metadata snapshot is in
-[`ECOSYSTEM_UPSTREAM_INVENTORY.json`](./ECOSYSTEM_UPSTREAM_INVENTORY.json).
-It records revisions, branches, and dirty-entry counts, but intentionally marks
-owner approval, CI, API compatibility, and license compatibility as unassessed.
-It is not an exit-gate pass: several upstream worktrees are dirty and no
-integration revisions or owner approvals have been pinned.
+### Phase 0 — Establish a safe baseline and accountable owners
 
-### Phase 1 — Local, read-only experience
+**Depends on:** none.
 
-- Implement one command/service registry consumed by the Omnisystem UI/CLI.
-- Add read-only health/status adapters for ModelMistress, ComputeFabric,
-  SystemWatchdog, CacheIt and TransferDaemon.
-- Add Omarchy-inspired navigation/theme/clipboard/capture UX only where
-  corresponding Omnisystem services exist; label unsupported actions.
-- Do not add remote execution, agent write tools, automatic installs or
-  filesystem moves in this phase.
+**Work:** preserve the current branches and dirty worktrees. Reconfirm that
+the Omnisystem root is based on the reviewed flattening commit `8428955b` or a
+reviewed descendant, and that Cargo metadata still resolves the expected
+373-package workspace. The ecosystem foundation commit `81ae2dd00` is a
+separate integration branch; verify or port it explicitly rather than
+assuming it is present in every worktree. Check active builds before any path
+change. Keep the external `target` junction untouched; inventory its
+destination as generated data. Inventory `_Archive` and build outputs before
+any relocation, and never make recursive deletion a cleanup step.
 
-**Branch implementation status:** The initial OmniHarness slice adds a
-read-only integration catalog and opt-in GET health probes for those five
-services. Probe URLs must be explicitly configured by an operator; redirects
-are disabled, responses are not returned, and no integration endpoint is
-contacted by default. This is only the first Phase 1 contract surface: the
-shared UI/CLI registry and project-specific API compatibility tests are not
-implemented, and no listed project is represented as fully integrated.
+For every listed project, record canonical repository, pinned commit/tag,
+branch and dirty state, maintainer/approval contact, license, actual CI
+evidence, supported platforms, toolchain, API maturity, data sensitivity,
+known limitations, and integration owner. Reconcile inventory findings
+against clean checkouts; do not treat README claims or workflow-file presence
+as passing CI. Record the Omnisystem workspace, UOSC, ignored lockfiles,
+toolchain pins, and generated/external data separately.
 
-**Exit:** API compatibility tests, capability-denial tests, local-only mode and
-no credential leakage in logs.
+**Deliverables:** reviewed baseline inventory; preserved-worktree/backup
+record; ownership and license decisions; dependency and risk register; list
+of declared first-release platforms and required features.
 
-### Phase 2 — Fabric and data paths
+**Exit gate:** root workspace metadata matches the reviewed baseline; no
+source is vendored or executed without a clean pinned revision, identified
+owner, license decision, and known build/test entry point. Active builds,
+dirty worktrees, `_Archive`, and the target junction are explicitly protected.
+Existing unrelated changes are preserved.
 
-- Reuse Transferd as the sole peer transport; add a small Omnisystem adapter.
-- Validate the existing ComputeFabric↔ModelMistress bridge in clean,
-  reproducible checkouts. Resolve caller-to-hub identity/quota mapping and
-  restart-safe batch semantics before enabling it broadly.
-- Integrate CacheIt as optional content cache with explicit pin/eviction
-  behavior. Keep the original artifact store authoritative.
-- Defer ClusteredFileServer production use until pairing, storage, crash
-  recovery, conformance and restore tests pass.
-- Add DriveTier only as plan/preview first; require operator approval and
-  journaled undo for apply.
+### Phase 1 — Product scope, architecture, and versioned contracts
 
-**Exit:** multi-node conformance, network partition/failover tests, artifact
-hash checks, secret isolation and recovery drills.
+**Depends on:** Phase 0.
 
-### Phase 3 — AI, browser and human approvals
+**Work:** choose an explicit first-release product slice and supported
+platforms rather than attempting to ship every profile at once. Define the
+service manifest, API/schema versioning, health/readiness semantics, typed
+commands, identity propagation, capability grants, audit events, error model,
+configuration ownership, data classification, and deprecation policy.
+Specify user journeys and accessibility requirements for GUI, CLI, and TUI;
+all three must use the same command definitions and authorization path.
+Threat-model local processes, agent tools, network peers, browser data,
+secrets, model inputs/outputs, updates, and migration.
 
-- Add ModelMistress as the sole model endpoint; let OmniHarness call its
-  versioned APIs and KMs.
-- Route agent intents through NLP-CLI, then validate them against a capability
-  policy; record run/control events in AgentSentinel with privacy filtering.
-- Add BrowzeIt as a separate provider with origin-scoped profile and explicit
-  browser-control permissions. Never pass passwords/cookies to agent prompts.
-- Add PEVV secret grants only after the license and vault protocol review.
-- Add iGPU-shim and NOEMA behind disabled-by-default provider flags, with
-  correctness/quality baselines and clear experimental labels.
+**Deliverables:** architecture decisions; OpenAPI/protocol schemas; command
+catalog; service lifecycle contract; data-flow and threat models; compatibility
+policy; API contract-test harness; initial UX and accessibility acceptance
+criteria.
 
-**Exit:** denied-action tests, prompt/path/token redaction checks, per-agent
-quotas, model attribution, reproducible GPU/CPU comparisons and rollback.
+**Exit gate:** contract review by the owners of each first-wave provider;
+versioned schemas and negative/denial cases are testable; no UI or adapter
+invented against an undocumented private API.
 
-### Phase 4 — OS profiles and release
+### Phase 2 — Reproducible build, CI, and supply-chain foundation
 
-- Publish NixOS modules/flake and VM-tested images.
-- Develop a Qubes profile with templates, qrexec policies, disposable workflows,
-  GUI/file transfer and threat-model review on Qubes.
-- Coordinate SashOS API/client work with its owner and its repository rules.
-- Run AMTP against authorized Android test devices for supported mobile builds.
-- Publish a platform support matrix, signed artifacts, SBOM and update/rollback
-  procedures.
+**Depends on:** Phases 0–1.
 
-**Exit:** per-platform acceptance evidence; no claim that a profile inherits
-another OS's security properties without testing.
+**Work:** establish supported toolchain versions, locked dependency
+resolution, clean-checkout build commands, cache-independent CI, artifact
+provenance, signed release artifacts, SBOM generation, license/notice
+collection, secret scanning, dependency and vulnerability review, and
+reproducible-build checks where toolchains permit. Add separate jobs for the
+root workspace and independently versioned projects; do not join their
+workspaces just to simplify orchestration. If Android is in the declared
+support scope, wire AMTP as an opt-in device test/deploy job that requires an
+explicit device serial and install approval; CI must never deploy to an
+ambiently connected device.
+
+**Deliverables:** CI matrix for declared targets; one-command local build/test
+entry points; build provenance and SBOM; dependency/license approval records;
+artifact retention and signing design; CI failure ownership and triage process.
+
+**Exit gate:** clean checkout builds from pinned inputs; all required CI jobs
+pass; no unreviewed license or dependency exception; CI can detect a changed
+API contract and produce attributable artifacts.
+
+### Phase 3 — Local-first vertical slice and shared user experience
+
+**Depends on:** Phases 1–2.
+
+**Work:** implement one complete local-only journey: discover a configured
+service, inspect health, change a safe preference, invoke a read-only command,
+and display actionable errors in the GUI, CLI, and TUI. Add the common command
+registry, application catalog, onboarding and settings shell. Adopt Omarchy
+feature concepts (navigation, themes, status, clipboard/capture) selectively;
+each visible action must have a real provider or be visibly unavailable.
+Keep local use functional with networking and optional services disabled.
+
+**Deliverables:** shared command/API clients; accessible design system and
+navigation; configuration schema and migration rules; service discovery and
+read-only diagnostics; UI/CLI/TUI conformance tests; supported local demo.
+
+**Exit gate:** the same command has consistent schema, authorization, result,
+and error behavior in all frontends; accessibility checks pass for the
+supported flows; offline/local-only mode passes; unsupported controls do not
+silently succeed.
+
+### Phase 4 — Service lifecycle, observability, and least-privilege controls
+
+**Depends on:** Phases 1–3.
+
+**Work:** create thin versioned adapters and supervised lifecycle for
+first-wave services. Start with read-only health/status for ModelMistress,
+ComputeFabric, SystemWatchdog, CacheIt, and TransferDaemon. Integrate
+SystemWatchdog as read-only telemetry and AgentSentinel as privacy-filtered
+observability; no process control or agent action authority yet. Apply
+per-service permissions, path/network allowlists, bounded timeouts, explicit
+failure states, redaction, and auditable user-visible errors.
+
+**Deliverables:** adapters and contract tests; service start/stop/readiness
+rules; structured redacted logs; health dashboards; permission matrix; failure
+injection tests for unavailable, incompatible, and unhealthy providers.
+
+**Exit gate:** adapters fail closed on missing capabilities or bad API
+versions; logs contain no secrets, prompts, cookies, or raw sensitive paths;
+read-only integrations cannot mutate provider or host state.
+
+### Phase 5 — AI, agents, browser, secrets, and generative workflows
+
+**Depends on:** Phases 1–4. Enable one provider/action family at a time.
+
+**Work, in dependency order:**
+
+1. Make ModelMistress the optional canonical model endpoint through its
+   versioned API; preserve local operation without it.
+2. Use NLP-CLI only to classify and route typed intents. An independent
+   policy/capability check decides whether an action is allowed; confirmation
+   remains mandatory for writes, execution, installs, and destructive actions.
+3. Instrument agent runs with AgentSentinel after redaction, scoped identities,
+   retention controls, and replay/privacy policy are defined.
+4. Integrate BrowzeIt as an opt-in provider with isolated browser profiles,
+   origin-scoped permissions, and explicit consent for agent control. Never
+   expose cookies, credentials, or unrestricted browsing to prompts.
+5. Add PEVV only after GPL-3.0-only obligations, vault protocol, unlock UX,
+   short-lived grants, and secret-redaction behavior are reviewed.
+6. Add code and asset-generation workflows (image, audio, video, and 3D only
+   where a validated provider exists) as user-space jobs. Track model/provider,
+   prompt and input provenance according to privacy policy, output format,
+   license/usage constraints, resource limits, cancellation, and safe export.
+
+**Deliverables:** provider-specific contract suites; typed action schemas;
+approval UX; per-agent quotas; model and job attribution; generation-job
+metadata and export controls; redaction and refusal tests.
+
+**Exit gate:** adversarial tests prove classification alone cannot authorize
+an action; denied and canceled actions leave no side effects; no secret reaches
+model context or logs by default; generation outputs are labeled with
+provider/provenance and resource usage; an unavailable provider leaves the
+core product usable.
+
+### Phase 6 — Authenticated fabric, transfer, cache, storage, and placement
+
+**Depends on:** Phases 1–4; Phase 5 only for remote AI jobs.
+
+**Work, in dependency order:**
+
+1. Pin Transferd as the single canonical peer transport, pass its protocol
+   conformance vectors, and add an Omnisystem adapter. Pairing authenticates a
+   peer but grants no application privileges by itself.
+2. Connect ComputeFabric job placement, artifact references, identity/quota
+   mapping, cancellation, and restart-safe batch semantics to that transport.
+   Verify the existing ComputeFabric↔ModelMistress bridge from clean,
+   reproducible checkouts.
+3. Add CacheIt only for immutable/content-addressed objects, with explicit
+   pin, eviction, integrity, and cache-miss behavior. The authoritative
+   artifact store remains separate.
+4. Expose TransferDaemon as the user client over the canonical Transferd core;
+   verify its sync procedure and do not vendor a second core.
+5. Keep ClusteredFileServer out of production until pairing, storage
+   semantics, crash recovery, consistency, backup/restore, and conformance are
+   implemented and tested.
+6. Keep DriveTier plan/preview-only initially. Apply requires operator
+   confirmation, protected-path checks, open-handle checks, durable journal,
+   verified copy, and tested undo.
+
+**Deliverables:** protocol and bridge conformance results; multi-node test
+environment; partition/reconnect and replay tests; content-hash verification;
+quota and authorization policies; restore drills; operator-approved placement
+workflow.
+
+**Exit gate:** untrusted peers cannot access services without separate grants;
+network partition, duplicate/replayed request, cancellation, and restart cases
+have deterministic outcomes; artifacts verify by hash; recovery restores
+declared data; storage moves are journaled and reversible.
+
+### Phase 7 — NixOS and Omarchy-inspired deployment profile
+
+**Depends on:** Phases 1–6 for the features included in the profile.
+
+**Work:** publish pinned Nix flake outputs and small typed NixOS modules for
+only supported services; set systemd sandboxing, users/groups, firewall,
+secrets references, persistent state, upgrade, and rollback behavior. Provide
+an optional Omarchy-inspired UX profile over supported NixOS packages and
+services. Do not copy upstream scripts or imply Arch package compatibility.
+
+**Deliverables:** supported-system matrix; Nix evaluation and build jobs;
+NixOS VM tests for install, boot, service health, upgrade, rollback, and
+uninstall; reproducible profile documentation; license attribution where
+upstream implementation is reused.
+
+**Exit gate:** a clean VM can install, use, upgrade, recover, and remove the
+profile without undeclared host mutations; unsupported hardware/features are
+reported rather than silently assumed.
+
+### Phase 8 — Qubes and SashOS compatibility adapters
+
+**Depends on:** Phase 1 and the relevant stable service contracts; Qubes and
+SashOS do not depend on the NixOS profile.
+
+**Work:** for Qubes, map roles to app qubes, qrexec RPC/file policies,
+disposable workflows, GUI/file transfer, and secret domains. Test the actual
+Qubes trust boundary; do not advertise ordinary process isolation as a
+substitute. For SashOS, proceed only with written owner agreement and a
+documented supported API/client boundary; follow canonical-language, frozen
+host, and build rules. No source merge or unapproved execution.
+
+**Deliverables:** Qubes threat model and policy package; Qubes VM/manual test
+evidence; SashOS API agreement, compatibility fixture, and owner-approved
+conformance tests if that workstream is authorized.
+
+**Exit gate:** Qubes tests confirm least-privilege qrexec and no secret leakage
+between domains; SashOS integration has explicit owner approval and does not
+violate its repository rules. A skipped/unauthorized SashOS path is marked
+unsupported, not counted as complete.
+
+### Phase 9 — Legacy OS transition, import, recovery, and rollback
+
+**Depends on:** the declared target profile's exit gate (Phase 7 or 8 where
+applicable) and complete backup/recovery contracts.
+
+**Work:** start with read-only inventory and compatibility assessment; support
+export/import of user-selected data and settings; prefer a new install,
+dual-boot, or virtualization before any in-place transition. Define
+per-source-OS compatibility, encryption/key handling, disk layout, drivers,
+bootloader, rollback, and recovery media. Never infer safety from a successful
+file copy.
+
+**Deliverables:** explicit source/target support matrix; nondestructive
+dry-run; verified backup and restore; signed migration manifest; failure
+injection and interruption tests; operator confirmation and recovery
+instructions.
+
+**Exit gate:** backup restore is proven before migration; interruption at
+every destructive boundary is recoverable; unsupported source layouts block
+the operation; no default path erases or overwrites user data.
+
+### Phase 10 — Optional GPU, quantum simulation, and advanced workloads
+
+**Depends on:** stable Phase 5 job/provider contracts and Phase 6 artifact
+transport; independent of UOSC.
+
+**Work:** keep iGPU-shim and NOEMA disabled by default until correctness,
+compatibility, quality, and repeatable per-device benchmark evidence exists.
+Provide normal ModelMistress CPU/runtime fallback and label experiments.
+Implement quantum simulation/emulation as a bounded user-space provider with
+explicit resource limits, reproducible inputs, and a supported simulator/
+hardware matrix. Treat post-quantum cryptography as a separate security
+project: use vetted standards and implementations, never custom “quantum
+encryption.”
+
+**Deliverables:** provider capability negotiation; correctness/reference
+vectors; performance and energy baselines; CPU fallback tests; resource
+quotas; quantum-simulator reproducibility and limit documentation; cryptography
+design review where applicable.
+
+**Exit gate:** results match reference correctness tests; acceleration is
+opt-in and demonstrably beneficial on named hardware; unsupported devices use
+fallback; no experimental accelerator or simulator is required for core
+operation.
+
+### Phase 11 — UOSC kernel research and promotion gates (separate track)
+
+**Depends on:** no Omnisystem user-space phase. This track may proceed
+independently, but no production adapter may depend on it until all promotion
+gates pass.
+
+**Work:** keep the reference library, Lean proofs, Titan/Axiom specifications,
+and x86-64 kernel claims separately scoped. First pin toolchains and automate
+the current Cargo/Lean/QEMU checks. Then define, implement, and review in
+sequence: executable loading and process lifecycle; stable syscall/service
+ABI; per-core CPU-feature hardening; SMP-safe scheduler, allocator, memory,
+interrupt and TLB handling; storage/network/driver model; authenticated boot,
+update and recovery. Obtain independent security review and hardware
+qualification before any production designation. AI, GUI, model serving,
+asset generation, and quantum simulation remain user-space workloads.
+
+**Deliverables:** evidence-backed status file per component; CI logs tied to
+source revisions; ABI compatibility tests; threat model; formal proof scope
+and limitations; independent review findings; hardware support matrix.
+
+**Exit gate:** all features advertised for a release exist in executable code
+and have passing tests; unresolved critical/high security findings block
+promotion; one-AP smoke tests are never represented as SMP support; no
+specification or proof sketch is described as compiled or machine-checked.
+
+### Phase 12 — Release candidate, production qualification, and operations
+
+**Depends on:** every phase included in the declared release scope. A release
+may omit later/optional phases; it must not claim them as shipped.
+
+**Work:** build from a clean pinned checkout; run the complete declared CI
+matrix, integration and failure-injection suites, security review, accessibility
+acceptance, upgrade/rollback drills, license review, SBOM/provenance/signature
+verification, and supported-platform acceptance. Stage deployment from
+internal testing to limited canary and then general availability. Document
+monitoring, incident response, vulnerability intake, support lifecycle, data
+retention, and rollback/withdrawal procedures. Run the final AMTP suite only
+against explicitly authorized Android test devices, with serial redaction and
+install permission enabled only for tests that require deployment. Refresh
+Graphify only after all path-changing migrations are complete; if the full
+repository corpus is too large for a reliable build, publish a clearly scoped
+graph instead of relabeling the historical path-rebased snapshot as current.
+
+**Deliverables:** release candidate and reproducible build record; signed
+artifacts; SBOM and license notices; test/security/UX reports; operator and
+user documentation; support lifecycle; rollback and incident runbooks.
+
+**Exit gate:** zero failing required tests; zero unreviewed critical/high
+security findings; every shipped dependency and license is approved; all
+supported platform rows have acceptance evidence; release artifacts verify
+against published provenance; upgrade and rollback pass on clean test
+environments; remaining risks have named owners and explicit sign-off.
+
+### Dependency and promotion summary
+
+| Workstream | Earliest start | Required predecessor gates | May ship independently? |
+|---|---:|---|---|
+| Core GUI/CLI/TUI and local registry | Phase 3 | Contract and build foundation | Yes, local-only |
+| SystemWatchdog read-only and provider health | Phase 4 | Service manifest, privacy and permissions | Yes |
+| ModelMistress / NLP-CLI / AgentSentinel / BrowzeIt / PEVV | Phase 5 | Typed actions, authorization, approval UX, redaction | Each provider is optional |
+| Transferd / ComputeFabric / CacheIt / TransferDaemon | Phase 6 | Identity, schemas, conformance and data ownership | Yes, when each service's gate passes |
+| ClusteredFileServer durable storage | Phase 6, last | Pairing, consistency, crash recovery, backup/restore | No, not before durability gate |
+| NixOS / Omarchy-inspired profile | Phase 7 | Stable core API; NixOS VM test environment | Yes, as a separate profile |
+| Qubes profile | Phase 8 | Stable service contracts; Qubes test environment | Yes, as a separate profile |
+| SashOS adapter | Phase 8 | Written owner approval and compatible API | Only if authorized |
+| AMTP Android validation | Phase 2 setup; Phase 12 release run | Supported Android target; explicit device authorization | QA/deployment only |
+| Legacy migration | Phase 9 | Profile support, backup/restore, recovery proofs | No, not before rollback gate |
+| iGPU-shim / NOEMA / quantum simulation | Phase 10 | Optional provider API, correctness baseline, fallback | Experimental/opt-in only |
+| UOSC kernel | Phase 11 | Its own kernel/security promotion gates | Separate research track |
+| Production release | Phase 12 | All gates for the declared release scope | Release is scoped, never “everything” |
+
+### Global release quality bar
+
+No phase can promise a defect-free result. For every release candidate, require
+all of the following:
+
+- Every declared target builds from a clean checkout using pinned toolchains
+  and dependency locks; artifacts carry revision, provenance, SBOM, and
+  signature verification.
+- All required unit, API/contract, integration, security-negative,
+  failure-injection, and platform-specific tests pass. No skipped required job
+  is reported as a pass.
+- No unresolved critical/high security finding; accepted lower-severity risk
+  has a documented owner, mitigation, and expiry/review date.
+- Every external API, license, owner permission, data flow, and support claim
+  in the release is evidenced and version-pinned.
+- Destructive or privileged actions have authorization, appropriate user
+  confirmation, audit record, safe cancellation, and a tested recovery path.
+- GUI/CLI/TUI parity, accessibility, localization behavior, privacy notices,
+  offline behavior, and error messages pass documented acceptance tests.
+- Upgrade, downgrade/rollback where supported, backup restore, uninstall, and
+  interrupted-operation behavior are tested on clean disposable environments.
+- Service-level performance and availability targets are set from measured
+  baselines before rollout; no synthetic benchmark or README claim is used as
+  a production SLO.
 
 ## Explicit non-goals
 

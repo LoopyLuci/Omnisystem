@@ -2233,6 +2233,8 @@ pub fn run() {
             kernel_commands::kernel_list_models,
             // ── Python orchestrator bridge (cloud model visibility) ────────────
             orchestrator_bridge::list_orchestrator_models,
+            orchestrator_bridge::list_orchestrator_integrations,
+            orchestrator_bridge::list_orchestrator_integration_health,
             // ── Port daemon ────────────────────────────────────────────────────
             port_daemon::port_daemon_status,
             // ── Crash reporting ───────────────────────────────────────────────

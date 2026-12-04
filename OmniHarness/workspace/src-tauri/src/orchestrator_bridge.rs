@@ -9,7 +9,7 @@
 //! the orchestrator isn't running — same graceful-degradation contract as
 //! kernel_bridge.rs.
 
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 const DEFAULT_ORCHESTRATOR_URL: &str = "http://127.0.0.1:8080";
 
@@ -34,6 +34,85 @@ pub struct OrchestratorModel {
 #[derive(Deserialize)]
 struct ModelsResponse {
     models: Vec<OrchestratorModel>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct OrchestratorIntegration {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub planned_phase: u8,
+    pub maturity: String,
+    pub adapter_scope: String,
+    pub health_url_environment_variable: Option<String>,
+    pub configured: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct OrchestratorIntegrationHealth {
+    pub id: String,
+    pub status: String,
+    pub healthy: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct EcosystemResponse<T> {
+    schema_version: String,
+    integrations: Vec<T>,
+}
+
+async fn fetch_ecosystem_data<T: DeserializeOwned>(path: &str) -> Result<Vec<T>, String> {
+    let base = std::env::var("OMNIHARNESS_ORCHESTRATOR_URL")
+        .unwrap_or_else(|_| DEFAULT_ORCHESTRATOR_URL.to_string());
+    let parsed = reqwest::Url::parse(&base)
+        .map_err(|_| "OmniHarness orchestrator URL is invalid.".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err("OmniHarness orchestrator URL is invalid.".to_string());
+    }
+
+    let url = format!("{}{path}", base.trim_end_matches('/'));
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "Could not initialize the OmniHarness API client.".to_string())?;
+    let response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|_| "OmniHarness orchestrator is unavailable.".to_string())?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "OmniHarness orchestrator returned HTTP {}.",
+            response.status().as_u16()
+        ));
+    }
+
+    let payload = response
+        .json::<EcosystemResponse<T>>()
+        .await
+        .map_err(|_| "OmniHarness orchestrator returned invalid JSON.".to_string())?;
+    if payload.schema_version != "1.0" {
+        return Err("OmniHarness orchestrator returned an unsupported API schema.".to_string());
+    }
+    Ok(payload.integrations)
+}
+
+#[tauri::command]
+pub async fn list_orchestrator_integrations() -> Result<Vec<OrchestratorIntegration>, String> {
+    fetch_ecosystem_data("/api/ecosystem/integrations").await
+}
+
+#[tauri::command]
+pub async fn list_orchestrator_integration_health(
+) -> Result<Vec<OrchestratorIntegrationHealth>, String> {
+    fetch_ecosystem_data("/api/ecosystem/health").await
 }
 
 /// Fetches the orchestrator's known model list. Returns an empty vec (never
