@@ -240,11 +240,21 @@ misattributing that ambient package to the application. This does not certify
 the whole workspace, external projects, or unpinned future dependency
 resolution.
 
-### Current phase execution status (updated after CI validation, 2026-12-03)
+### ComputeFabric test rerun (2026-12-03)
+
+With no matching ComputeFabric build process active, reran
+`cargo test -j 1 -p cf-core -p cf-api` at checkout
+`a3036c04f8782f1131ac004dc04623f6dff9783d`. All selected unit and integration
+tests passed (166 total, 0 failed; 8m39s). The run used the checkout's existing
+local `target/` directory; it did not alter tracked source or touch the earlier
+external `target-placement` output. Seven pre-existing untracked paths remain.
+This is fresh local test evidence, not the result of the earlier process.
+
+### Current phase execution status (after CI and ComputeFabric retests, 2026-12-03)
 
 | Phase | State | Evidence and remaining gate |
 |---|---|---|
-| 0 — Baseline and ownership | **In progress; exit gate not met** | The upstream inventory and CI observations above are a 22:58 point-in-time snapshot, not a refreshed approval record. Resolve dirty-worktree ownership, pin approved clean revisions, collect owner/license/API evidence, and obtain the result of the previously observed ComputeFabric test. External CI history is incomplete or failing for multiple checkouts and generally does not match local HEAD. |
+| 0 — Baseline and ownership | **In progress; exit gate not met** | The upstream inventory and CI observations above are a 22:58 point-in-time snapshot, not a refreshed approval record. The selected ComputeFabric core/API tests now pass locally at the recorded HEAD, but the earlier process result remains unknown. Resolve dirty-worktree ownership, pin approved clean revisions, and collect owner/license/API evidence. External CI history is incomplete or failing for multiple checkouts and generally does not match local HEAD. |
 | 1 — Scope and contracts | **Partial; exit gate not met** | Ecosystem catalog, health, and command-catalog responses are typed, versioned `1.0`, and published in OpenAPI. The read-only command registry names two operations, declared capabilities, client surfaces, and effects; it explicitly marks authorization as not enforced. Owner-reviewed service manifests, actual capability-grant enforcement, threat-model sign-off, and provider-owner review remain open. |
 | 2 — Build and supply chain | **Partial; exit gate not met** | 94 orchestrator tests pass locally; CI run `47265254709` passes on exact SHA `91715e29b`, and the declared requirements audit reports no known vulnerabilities. Ruff remains informational and the local full check reports 18 existing findings in the large CLI/server modules (none on the new registry lines); dependencies and actions are not fully pinned. |
 | 3 — Local-first UX | **Partial; exit gate not met** | CLI commands, the keyboard-driven TUI, and the Workspace System Health panel expose the same read-only command catalog alongside integration and health views. Validation: `svelte-check` reports zero errors and 11 existing warnings; Vite production build and the Tauri `workspace` binary check succeed. Localization, broader parity, authorization UX, accessibility acceptance, and user testing remain open. |
