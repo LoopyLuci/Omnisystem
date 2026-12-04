@@ -232,6 +232,14 @@ checkout with workflow run SHAs. Exact matches found:
 | PEVV `d73e9214d1c867000227e8f5a88d494498fc977a` | `Rust` ([46345465538](https://github.com/LoopyLuci/pevv/actions/runs/46345465538)), `CI` ([46345465496](https://github.com/LoopyLuci/pevv/actions/runs/46345465496)), and both `Secret scan` runs ([46439193904](https://github.com/LoopyLuci/pevv/actions/runs/46439193904), [46345465533](https://github.com/LoopyLuci/pevv/actions/runs/46345465533)) failed; `Release`, both `CodeQL` runs, and `Dependabot Updates` succeeded. |
 | AgentSentinel `6f0f83d237b45e49c9aa0633ccef347af775bb3b` | `CI` failed ([38583033768](https://github.com/LoopyLuci/AgentSentinel/actions/runs/38583033768)) |
 
+Failed-job metadata (not logs) narrows the visible gates: ModelMistress failed
+its Rust library tests; TransferDaemon failed workspace check, audit, fuzz,
+test, macOS build, formatting, benchmark, and Clippy jobs; AgentSentinel failed
+its ClickHouse-backed daemon integration, Python SDK, and contracts tests;
+PEVV failed Clippy and Android unit/lint/build steps. The underlying causes
+remain unverified. Secret-scan logs were not fetched. These failures need
+owner-led diagnosis and resolution, not assumptions based on job names.
+
 No exact-HEAD workflow run was returned for the other ten GitHub-linked
 checkouts. BrowzeIt still has no detected GitHub origin and was not queried.
 No matching run is absence of evidence, not a passing or failing result. The
