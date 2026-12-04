@@ -55,6 +55,18 @@ pub struct OrchestratorIntegrationHealth {
     pub healthy: Option<bool>,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct OrchestratorEcosystemCommand {
+    pub id: String,
+    pub summary: String,
+    pub method: String,
+    pub path: String,
+    pub required_capability: String,
+    pub effect: String,
+    pub authorization_enforced: bool,
+    pub client_surfaces: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct EcosystemResponse<T> {
     schema_version: String,
@@ -113,6 +125,12 @@ pub async fn list_orchestrator_integrations() -> Result<Vec<OrchestratorIntegrat
 pub async fn list_orchestrator_integration_health(
 ) -> Result<Vec<OrchestratorIntegrationHealth>, String> {
     fetch_ecosystem_data("/api/ecosystem/health").await
+}
+
+#[tauri::command]
+pub async fn list_orchestrator_ecosystem_commands(
+) -> Result<Vec<OrchestratorEcosystemCommand>, String> {
+    fetch_ecosystem_data("/api/ecosystem/commands").await
 }
 
 /// Fetches the orchestrator's known model list. Returns an empty vec (never

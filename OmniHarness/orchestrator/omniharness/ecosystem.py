@@ -43,6 +43,22 @@ class EcosystemHealthResponse(BaseModel):
     integrations: list[EcosystemHealth]
 
 
+class EcosystemCommand(BaseModel):
+    id: str
+    summary: str
+    method: Literal["GET"]
+    path: str
+    required_capability: str
+    effect: Literal["read_only"]
+    authorization_enforced: Literal[False]
+    client_surfaces: list[Literal["cli", "tui", "gui"]]
+
+
+class EcosystemCommandsResponse(BaseModel):
+    schema_version: Literal["1.0"]
+    commands: list[EcosystemCommand]
+
+
 @dataclass(frozen=True)
 class Integration:
     id: str
@@ -120,9 +136,37 @@ INTEGRATIONS = (
     Integration("uosc_kernel", "UOSC kernel", "kernel_research", 11, "research_only"),
 )
 
+ECOSYSTEM_CATALOG_COMMAND = EcosystemCommand(
+    id="ecosystem.integrations.list",
+    summary="List ecosystem integration metadata.",
+    method="GET",
+    path="/api/ecosystem/integrations",
+    required_capability="ecosystem.catalog.read",
+    effect="read_only",
+    authorization_enforced=False,
+    client_surfaces=["cli", "tui", "gui"],
+)
+ECOSYSTEM_HEALTH_COMMAND = EcosystemCommand(
+    id="ecosystem.health.read",
+    summary="Read explicitly configured integration health.",
+    method="GET",
+    path="/api/ecosystem/health",
+    required_capability="ecosystem.health.read",
+    effect="read_only",
+    authorization_enforced=False,
+    client_surfaces=["cli", "tui", "gui"],
+)
+ECOSYSTEM_COMMANDS = (
+    ECOSYSTEM_CATALOG_COMMAND,
+    ECOSYSTEM_HEALTH_COMMAND,
+)
+
 
 class EcosystemRegistry:
     """Expose integration metadata and health for admin-configured URLs only."""
+
+    def list_commands(self) -> list[EcosystemCommand]:
+        return list(ECOSYSTEM_COMMANDS)
 
     def list_integrations(self) -> list[dict[str, object]]:
         return [

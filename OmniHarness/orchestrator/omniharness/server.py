@@ -19,7 +19,10 @@ from sse_starlette.sse import EventSourceResponse
 
 from .clj_client import CljClient
 from .ecosystem import (
+    ECOSYSTEM_CATALOG_COMMAND,
+    ECOSYSTEM_HEALTH_COMMAND,
     ECOSYSTEM_SCHEMA_VERSION,
+    EcosystemCommandsResponse,
     EcosystemHealthResponse,
     EcosystemIntegrationsResponse,
     EcosystemRegistry,
@@ -167,7 +170,7 @@ async def health():
     return {"status": "ok", "providers": providers, "kernel": kernel_ok, "clj_orchestrator": clj_ok, "version": "1.0.0"}
 
 @app.get(
-    "/api/ecosystem/integrations",
+    ECOSYSTEM_CATALOG_COMMAND.path,
     response_model=EcosystemIntegrationsResponse,
 )
 async def ecosystem_integrations() -> EcosystemIntegrationsResponse:
@@ -178,7 +181,7 @@ async def ecosystem_integrations() -> EcosystemIntegrationsResponse:
     )
 
 @app.get(
-    "/api/ecosystem/health",
+    ECOSYSTEM_HEALTH_COMMAND.path,
     response_model=EcosystemHealthResponse,
 )
 async def ecosystem_health() -> EcosystemHealthResponse:
@@ -186,6 +189,17 @@ async def ecosystem_health() -> EcosystemHealthResponse:
     return EcosystemHealthResponse(
         schema_version=ECOSYSTEM_SCHEMA_VERSION,
         integrations=await ecosystem.health_snapshot(),
+    )
+
+@app.get(
+    "/api/ecosystem/commands",
+    response_model=EcosystemCommandsResponse,
+)
+async def ecosystem_commands() -> EcosystemCommandsResponse:
+    """List read-only ecosystem commands and their declared capability needs."""
+    return EcosystemCommandsResponse(
+        schema_version=ECOSYSTEM_SCHEMA_VERSION,
+        commands=ecosystem.list_commands(),
     )
 
 # ── Clojure orchestrator (HTN planner / policy engine) ──────────────────────────

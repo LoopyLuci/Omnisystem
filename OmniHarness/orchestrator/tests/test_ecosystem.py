@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from omniharness import ecosystem
-from omniharness.ecosystem import INTEGRATIONS, EcosystemRegistry
+from omniharness.ecosystem import ECOSYSTEM_COMMANDS, INTEGRATIONS, EcosystemRegistry
 
 
 @pytest.fixture
@@ -76,6 +76,7 @@ def test_ecosystem_response_contracts_are_published_in_openapi():
     schemas = app.openapi()["components"]["schemas"]
     catalog_response = schemas["EcosystemIntegrationsResponse"]
     health_response = schemas["EcosystemHealthResponse"]
+    commands_response = schemas["EcosystemCommandsResponse"]
 
     assert catalog_response["properties"]["schema_version"]["const"] == "1.0"
     assert "schema_version" in catalog_response["required"]
@@ -84,6 +85,11 @@ def test_ecosystem_response_contracts_are_published_in_openapi():
     )
     assert health_response["properties"]["schema_version"]["const"] == "1.0"
     assert "schema_version" in health_response["required"]
+    assert commands_response["properties"]["schema_version"]["const"] == "1.0"
+    assert "schema_version" in commands_response["required"]
+    assert commands_response["properties"]["commands"]["items"]["$ref"].endswith(
+        "/EcosystemCommand"
+    )
     assert health_response["properties"]["integrations"]["items"]["$ref"].endswith(
         "/EcosystemHealth"
     )
@@ -98,6 +104,18 @@ def test_ecosystem_response_contracts_are_published_in_openapi():
         "configured",
     } <= set(schemas["EcosystemIntegration"]["properties"])
     assert {"id", "status", "healthy"} <= set(schemas["EcosystemHealth"]["properties"])
+    command_schema = schemas["EcosystemCommand"]["properties"]
+    assert {
+        "id",
+        "summary",
+        "method",
+        "path",
+        "required_capability",
+        "effect",
+        "authorization_enforced",
+        "client_surfaces",
+    } <= set(command_schema)
+    assert command_schema["authorization_enforced"]["const"] is False
 
 
 def test_listing_does_not_expose_configured_health_urls(monkeypatch):
@@ -239,12 +257,32 @@ async def test_ecosystem_routes_are_read_only_and_catalog_only_by_default(
     ) as client:
         catalog = await client.get("/api/ecosystem/integrations")
         health = await client.get("/api/ecosystem/health")
+        commands = await client.get("/api/ecosystem/commands")
 
     assert catalog.status_code == 200
     assert health.status_code == 200
+    assert commands.status_code == 200
     assert catalog.json()["schema_version"] == "1.0"
     assert health.json()["schema_version"] == "1.0"
+    assert commands.json()["schema_version"] == "1.0"
     assert len(catalog.json()["integrations"]) == len(INTEGRATIONS)
+    assert commands.json()["commands"] == [
+        command.model_dump(mode="json") for command in ECOSYSTEM_COMMANDS
+    ]
+    assert all(
+        command["effect"] == "read_only"
+        and command["authorization_enforced"] is False
+        for command in commands.json()["commands"]
+    )
+    routes = {
+        (route.path, method)
+        for route in app.routes
+        for method in getattr(route, "methods", set())
+    }
+    assert all(
+        (command["path"], command["method"]) in routes
+        for command in commands.json()["commands"]
+    )
     assert {item["status"] for item in health.json()["integrations"]} <= {
         "not_available",
         "not_configured",

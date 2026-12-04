@@ -53,6 +53,24 @@ class FakeClient:
                     ],
                 }
             )
+        if url.endswith("/api/ecosystem/commands"):
+            return FakeResponse(
+                {
+                    "schema_version": "1.0",
+                    "commands": [
+                        {
+                            "id": "ecosystem.integrations.list",
+                            "summary": "List ecosystem integration metadata.",
+                            "method": "GET",
+                            "path": "/api/ecosystem/integrations",
+                            "required_capability": "ecosystem.catalog.read",
+                            "effect": "read_only",
+                            "authorization_enforced": False,
+                            "client_surfaces": ["cli", "tui", "gui"],
+                        }
+                    ],
+                }
+            )
         return FakeResponse(
             {
                 "schema_version": "1.0",
@@ -94,6 +112,24 @@ def test_ecosystem_health_renders_unconfigured_services(monkeypatch):
     assert "not_configured" in result.stdout
 
 
+def test_ecosystem_commands_report_read_only_metadata_and_capability(monkeypatch):
+    client = FakeClient(timeout=3.0, follow_redirects=False)
+    monkeypatch.setattr(cli.httpx, "Client", lambda **kwargs: client)
+
+    result = runner.invoke(
+        cli.app,
+        ["ecosystem", "commands", "--base-url", "http://127.0.0.1:8080"],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "ecosystem.integrations.list" in result.stdout
+    assert "ecosystem.catalog.read" in result.stdout
+    assert "metadata only" in result.stdout
+    assert client.requested_urls == [
+        "http://127.0.0.1:8080/api/ecosystem/commands"
+    ]
+
+
 def test_ecosystem_tui_shows_health_and_exits_without_clearing_terminal(monkeypatch):
     client = FakeClient(timeout=3.0, follow_redirects=False)
     monkeypatch.setattr(cli.httpx, "Client", lambda **kwargs: client)
@@ -109,6 +145,24 @@ def test_ecosystem_tui_shows_health_and_exits_without_clearing_terminal(monkeypa
     assert "Ecosystem Health" in result.stdout
     assert "not_configured" in result.stdout
     assert client.requested_urls == ["http://127.0.0.1:8080/api/ecosystem/health"]
+
+
+def test_ecosystem_tui_exposes_the_shared_command_catalog(monkeypatch):
+    client = FakeClient(timeout=3.0, follow_redirects=False)
+    monkeypatch.setattr(cli.httpx, "Client", lambda **kwargs: client)
+
+    result = runner.invoke(
+        cli.app,
+        ["ecosystem", "tui", "--base-url", "http://127.0.0.1:8080"],
+        input="commands\nq\n",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "ecosystem.integrations.list" in result.stdout
+    assert "metadata only" in result.stdout
+    assert client.requested_urls == [
+        "http://127.0.0.1:8080/api/ecosystem/commands"
+    ]
 
 
 def test_ecosystem_tui_keeps_menu_available_after_request_failure(monkeypatch):

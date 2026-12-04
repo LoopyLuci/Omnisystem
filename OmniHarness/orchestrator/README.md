@@ -34,6 +34,7 @@ common ports) are discovered automatically with no key required.
 | GET    | `/api/health`       | Reachability + provider health   |
 | GET    | `/api/ecosystem/integrations` | Integration catalog and adapter scope |
 | GET    | `/api/ecosystem/health` | Read-only health for explicitly configured services |
+| GET    | `/api/ecosystem/commands` | Shared read-only command metadata and declared capabilities |
 | GET    | `/api/models`       | Aggregated model catalogue       |
 | POST   | `/api/chat`         | Chat completion (+ tool calling) |
 | POST   | `/api/chat/stream`  | Streaming chat (SSE)             |
@@ -48,6 +49,7 @@ omniharness ecosystem list
 omniharness ecosystem list --json
 omniharness ecosystem health
 omniharness ecosystem health --json
+omniharness ecosystem commands
 omniharness ecosystem tui
 ```
 
@@ -55,14 +57,17 @@ By default it connects to `http://127.0.0.1:8080`. Set
 `OMNIHARNESS_API_URL` or pass `--base-url` to use another OmniHarness server.
 These commands only read the catalog and configured health statuses; they do
 not start, install, or mutate integration services.
-The TUI is keyboard-driven (`list`, `health`, or `q`) and preserves terminal
-scrollback rather than clearing prior output.
+The TUI is keyboard-driven (`list`, `health`, `commands`, or `q`) and preserves
+terminal scrollback rather than clearing prior output. The command catalog is
+shared with the desktop panel and describes the currently available read-only
+operations for all three surfaces.
 
-The Workspace desktop's **System Health** panel also shows this catalog and
-health snapshot when the Python orchestrator is reachable. It uses
-`OMNIHARNESS_ORCHESTRATOR_URL` or the same `http://127.0.0.1:8080` default and
-offers an explicit refresh; an unavailable orchestrator is shown as an error
-rather than as a healthy or empty integration list.
+The Workspace desktop's **System Health** panel also shows this catalog,
+health snapshot, and shared command metadata when the Python orchestrator is
+reachable. It uses `OMNIHARNESS_ORCHESTRATOR_URL` or the same
+`http://127.0.0.1:8080` default and offers an explicit refresh; an unavailable
+orchestrator is shown as an error rather than as a healthy or empty integration
+list.
 
 The ecosystem catalog is descriptive; it does not imply that listed projects
 are installed or fully integrated. Read-only health probes are available for
@@ -74,6 +79,8 @@ when a complete health URL is explicitly set in the corresponding
 fragments. Probes use GET, do not follow redirects, have a two-second timeout,
 and never return the URL or response body. Other integrations remain
 catalog-only at this stage.
-The response types for both ecosystem endpoints are versioned and published
-in the server's OpenAPI document; consumers should reject unsupported schema
-versions rather than assume compatibility.
+Command capability names are descriptive metadata only; authorization is not
+enforced by this catalog, and the registry does not grant permission to invoke
+operations. The response types for all ecosystem endpoints are versioned and
+published in the server's OpenAPI document; consumers should reject unsupported
+schema versions rather than assume compatibility.

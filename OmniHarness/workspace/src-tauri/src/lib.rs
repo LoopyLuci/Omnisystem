@@ -2235,6 +2235,7 @@ pub fn run() {
             orchestrator_bridge::list_orchestrator_models,
             orchestrator_bridge::list_orchestrator_integrations,
             orchestrator_bridge::list_orchestrator_integration_health,
+            orchestrator_bridge::list_orchestrator_ecosystem_commands,
             // ── Port daemon ────────────────────────────────────────────────────
             port_daemon::port_daemon_status,
             // ── Crash reporting ───────────────────────────────────────────────

@@ -29,6 +29,9 @@ from rich.prompt import Prompt
 from rich.table import Table
 
 from omniharness.ecosystem import (
+    ECOSYSTEM_CATALOG_COMMAND,
+    ECOSYSTEM_HEALTH_COMMAND,
+    EcosystemCommandsResponse,
     EcosystemHealthResponse,
     EcosystemIntegrationsResponse,
 )
@@ -307,7 +310,7 @@ def ecosystem_list(
 ):
     """List ecosystem integrations and their configured adapter scope."""
     payload = _ecosystem_request(
-        "/api/ecosystem/integrations",
+        ECOSYSTEM_CATALOG_COMMAND.path,
         base_url,
         EcosystemIntegrationsResponse,
     )
@@ -344,7 +347,7 @@ def ecosystem_health(
 ):
     """Check health only for integrations with explicitly configured URLs."""
     payload = _ecosystem_request(
-        "/api/ecosystem/health",
+        ECOSYSTEM_HEALTH_COMMAND.path,
         base_url,
         EcosystemHealthResponse,
     )
@@ -363,6 +366,44 @@ def ecosystem_health(
             item.id,
             item.status,
             "—" if healthy is None else str(bool(healthy)),
+        )
+    console.print(table)
+
+
+@ecosystem_app.command("commands")
+def ecosystem_commands(
+    json_out: bool = typer.Option(False, "--json", help="Print the response as JSON"),
+    base_url: str = typer.Option(
+        os.getenv("OMNIHARNESS_API_URL", "http://127.0.0.1:8080"),
+        "--base-url",
+        help="OmniHarness API base URL (or set OMNIHARNESS_API_URL)",
+    ),
+):
+    """List the shared, currently read-only ecosystem command definitions."""
+    payload = _ecosystem_request(
+        "/api/ecosystem/commands",
+        base_url,
+        EcosystemCommandsResponse,
+    )
+    if json_out:
+        print(json.dumps(payload.model_dump(mode="json"), indent=2))
+        return
+
+    table = Table(
+        title="Ecosystem Commands",
+        show_header=True,
+        header_style="bold",
+        caption="Capability metadata only; authorization is not enforced.",
+    )
+    table.add_column("Command", style="cyan")
+    table.add_column("Effect")
+    table.add_column("Capability")
+
+    for command in payload.commands:
+        table.add_row(
+            command.id,
+            command.effect,
+            command.required_capability,
         )
     console.print(table)
 
@@ -386,7 +427,7 @@ def ecosystem_tui(
     while True:
         action = Prompt.ask(
             "[bold]View[/bold]",
-            choices=["list", "health", "q"],
+            choices=["list", "health", "commands", "q"],
             default="q",
         )
         if action == "q":
@@ -395,8 +436,10 @@ def ecosystem_tui(
         try:
             if action == "list":
                 ecosystem_list(json_out=False, base_url=base_url)
-            else:
+            elif action == "health":
                 ecosystem_health(json_out=False, base_url=base_url)
+            else:
+                ecosystem_commands(json_out=False, base_url=base_url)
         except typer.Exit:
             console.print("The request failed. Choose another view or press q to exit.")
 

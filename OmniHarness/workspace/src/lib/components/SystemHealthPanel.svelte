@@ -51,8 +51,19 @@
     status: string;
     healthy: boolean | null;
   }
+  interface EcosystemCommand {
+    id: string;
+    summary: string;
+    method: string;
+    path: string;
+    required_capability: string;
+    effect: string;
+    authorization_enforced: boolean;
+    client_surfaces: string[];
+  }
   let integrations: EcosystemIntegration[] = [];
   let integrationHealth: EcosystemHealth[] = [];
+  let ecosystemCommands: EcosystemCommand[] = [];
   let ecosystemLoading = false;
   let ecosystemErrors: string[] = [];
   $: integrationHealthById = new Map(integrationHealth.map((entry) => [entry.id, entry]));
@@ -60,9 +71,10 @@
   async function refreshEcosystemStatus() {
     ecosystemLoading = true;
     ecosystemErrors = [];
-    const [catalogResult, healthResult] = await Promise.allSettled([
+    const [catalogResult, healthResult, commandResult] = await Promise.allSettled([
       invoke<EcosystemIntegration[]>('list_orchestrator_integrations'),
       invoke<EcosystemHealth[]>('list_orchestrator_integration_health'),
+      invoke<EcosystemCommand[]>('list_orchestrator_ecosystem_commands'),
     ]);
 
     if (catalogResult.status === 'fulfilled') {
@@ -74,6 +86,11 @@
       integrationHealth = healthResult.value;
     } else {
       ecosystemErrors = [...ecosystemErrors, `Health: ${String(healthResult.reason)}`];
+    }
+    if (commandResult.status === 'fulfilled') {
+      ecosystemCommands = commandResult.value;
+    } else {
+      ecosystemErrors = [...ecosystemErrors, `Commands: ${String(commandResult.reason)}`];
     }
     ecosystemLoading = false;
   }
@@ -169,6 +186,16 @@
             class:unhealthy={integrationStatus(integration.id, integration.configured) === 'unhealthy'}
             title={integration.adapter_scope}
           >{integrationStatus(integration.id, integration.configured)}</span>
+        </li>
+      {/each}
+    </ul>
+    <h4 class="command-heading">Shared read-only commands</h4>
+    <p class="command-note">Capability metadata only; authorization is not enforced yet.</p>
+    <ul class="command-list">
+      {#each ecosystemCommands as command (command.id)}
+        <li class="command-row" title={command.summary}>
+          <code>{command.id}</code>
+          <span>{command.required_capability}</span>
         </li>
       {/each}
     </ul>
@@ -307,6 +334,12 @@
   .integration-status { color: var(--text-muted, #6c7086); font-size: 10px; text-align: right; }
   .integration-status.healthy { color: #22c55e; }
   .integration-status.unhealthy { color: #ef4444; }
+  .command-heading { color: var(--text-muted, #6c7086); font-size: 10px; margin: 10px 0 3px; }
+  .command-note { color: var(--text-muted, #6c7086); font-size: 10px; margin: 0 0 5px; }
+  .command-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .command-row { display: flex; justify-content: space-between; gap: 8px; }
+  .command-row code { color: var(--accent, #89b4fa); font-size: 10px; }
+  .command-row span { color: var(--text-muted, #6c7086); font-size: 10px; }
 
   .badge {
     padding: 1px 6px;
