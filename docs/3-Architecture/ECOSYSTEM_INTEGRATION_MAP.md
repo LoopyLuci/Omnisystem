@@ -219,12 +219,41 @@ acceptance, owner approval, or license/API review. In particular, do not treat
 a green run on a different commit or a security scan as proof that the current
 checkout is integration-ready.
 
+### Exact-checkout CI and license metadata follow-up (2026-12-03)
+
+A read-only GitHub Actions query compared the full local HEAD of each linked
+checkout with workflow run SHAs. Exact matches found:
+
+| Checkout HEAD | Matching workflow results |
+|---|---|
+| ModelMistress `8b20eb8651ce841d5bea14466bff4198c27f94ac` | `ci` failed ([46570196145](https://github.com/LoopyLuci/ModelMistress/actions/runs/46570196145)) |
+| Transferd `306eadc4484737ddcccd80cf4244410288c92464` | `core` succeeded ([46559264697](https://github.com/LoopyLuci/Transferd/actions/runs/46559264697)) |
+| TransferDaemon `2b041267a9c9eaf14418931411fb64bd39778fe2` | `CI` failed ([43740315386](https://github.com/LoopyLuci/TransferDaemon/actions/runs/43740315386)) |
+| PEVV `d73e9214d1c867000227e8f5a88d494498fc977a` | `Rust` ([46345465538](https://github.com/LoopyLuci/pevv/actions/runs/46345465538)), `CI` ([46345465496](https://github.com/LoopyLuci/pevv/actions/runs/46345465496)), and both `Secret scan` runs ([46439193904](https://github.com/LoopyLuci/pevv/actions/runs/46439193904), [46345465533](https://github.com/LoopyLuci/pevv/actions/runs/46345465533)) failed; `Release`, both `CodeQL` runs, and `Dependabot Updates` succeeded. |
+| AgentSentinel `6f0f83d237b45e49c9aa0633ccef347af775bb3b` | `CI` failed ([38583033768](https://github.com/LoopyLuci/AgentSentinel/actions/runs/38583033768)) |
+
+No exact-HEAD workflow run was returned for the other ten GitHub-linked
+checkouts. BrowzeIt still has no detected GitHub origin and was not queried.
+No matching run is absence of evidence, not a passing or failing result. The
+ComputeFabric test rerun above remains separate local test evidence.
+
+GitHub's repository license detector returned `MIT` for Transferd and
+TransferDaemon, `GPL-3.0` for PEVV, and `Apache-2.0` for CacheIt. The detector
+returned no SPDX license for the other linked repositories; this does not prove
+they lack a license. CacheIt's remote detection is evidence to inspect its
+tracked license despite the earlier local inventory finding no root `LICENSE`
+marker. PEVV's GPL-3.0 terms require explicit compatibility review before
+vendoring or distributing its code. None of these detections is owner approval
+or a license compatibility determination.
+
 **Phase 0 remains open.** Clean Git status on some checkouts is not evidence of
 pinned release inputs. Owners, written approvals, license compatibility,
 authoritative CI results, API support levels, and complete clean-checkout
 builds are still unverified. Do not advance to source integration on the
-strength of this snapshot; resolve those gates and obtain the result of the
-previously observed ComputeFabric test before relying on it.
+strength of these snapshots. Exact-HEAD runs currently fail for ModelMistress,
+TransferDaemon, AgentSentinel, and multiple PEVV workflows; resolve their
+failures or obtain owner-accepted waivers, and secure the remaining Phase 0
+evidence before integration.
 
 ### Integration-branch CI validation (2026-12-03 23:16 -05:00)
 
@@ -254,7 +283,7 @@ This is fresh local test evidence, not the result of the earlier process.
 
 | Phase | State | Evidence and remaining gate |
 |---|---|---|
-| 0 — Baseline and ownership | **In progress; exit gate not met** | The upstream inventory and CI observations above are a 22:58 point-in-time snapshot, not a refreshed approval record. The selected ComputeFabric core/API tests now pass locally at the recorded HEAD, but the earlier process result remains unknown. Resolve dirty-worktree ownership, pin approved clean revisions, and collect owner/license/API evidence. External CI history is incomplete or failing for multiple checkouts and generally does not match local HEAD. |
+| 0 — Baseline and ownership | **In progress; exit gate not met** | The exact-HEAD CI follow-up above found passing Transferd CI, failing ModelMistress, TransferDaemon, AgentSentinel, and multiple PEVV workflows, with no matching run for ten other GitHub-linked checkouts; BrowzeIt has no detected origin. The selected ComputeFabric core/API tests pass locally at its recorded HEAD, but this is not upstream CI evidence. Resolve dirty-worktree ownership, pin approved clean revisions, and collect owner/license/API evidence. |
 | 1 — Scope and contracts | **Partial; exit gate not met** | Ecosystem catalog, health, and command-catalog responses are typed, versioned `1.0`, and published in OpenAPI. The read-only command registry names two operations, declared capabilities, client surfaces, and effects; it explicitly marks authorization as not enforced. Owner-reviewed service manifests, actual capability-grant enforcement, threat-model sign-off, and provider-owner review remain open. |
 | 2 — Build and supply chain | **Partial; exit gate not met** | 94 orchestrator tests pass locally; CI run `47265254709` passes on exact SHA `91715e29b`, and the declared requirements audit reports no known vulnerabilities. Ruff remains informational and the local full check reports 18 existing findings in the large CLI/server modules (none on the new registry lines); dependencies and actions are not fully pinned. |
 | 3 — Local-first UX | **Partial; exit gate not met** | CLI commands, the keyboard-driven TUI, and the Workspace System Health panel expose the same read-only command catalog alongside integration and health views. Validation: `svelte-check` reports zero errors and 11 existing warnings; Vite production build and the Tauri `workspace` binary check succeed. Localization, broader parity, authorization UX, accessibility acceptance, and user testing remain open. |
